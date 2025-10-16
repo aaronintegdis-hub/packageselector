@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Integrity Package Management Tool</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --font-family-main: 'DM Sans', sans-serif;
+            --color-text: #2c3e50;
+            --color-text-muted: #7f8c8d;
+            --color-background: #ecf0f1;
+            --color-surface: #ffffff;
+            --color-border: #bdc3c7;
+            --color-primary: #3498db;
+            --color-secondary: #95a5a6;
+            --color-accent: #2ecc71;
+            --color-slider-track: #dde1e2;
+            --color-slider-thumb: var(--color-primary);
+            --color-toggle-bg-off: #bdc3c7;
+            --color-toggle-bg-on: var(--color-accent);
+            --shadow-soft: 0 4px 15px rgba(0,0,0,0.06);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: var(--font-family-main);
+            color: var(--color-text);
+            background-color: var(--color-background);
+            line-height: 1.6;
+            padding: 20px;
+            font-size: 15px;
+        }
+        .page-main-title {
+            text-align: center;
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--color-text);
+            margin-bottom: 20px;
+        }
+
+        /* Tab System Styles */
+        .tab-navigation {
+            display: flex;
+            margin-bottom: 0;
+            border-bottom: 1px solid var(--color-border);
+            background-color: #f8f9fa;
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+        }
+        .tab-button {
+            padding: 15px 25px; cursor: pointer; border: none; background-color: transparent;
+            font-family: var(--font-family-main); font-size: 1rem; font-weight: 500;
+            color: var(--color-text-muted); border-bottom: 3px solid transparent; transition: all 0.2s ease;
+        }
+        .tab-button:hover { color: var(--color-primary); }
+        .tab-button.active { color: var(--color-primary); border-bottom: 3px solid var(--color-primary); font-weight: 700; }
+        .tab-content { display: none; background-color: var(--color-surface); padding: 25px; border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; box-shadow: var(--shadow-soft); }
+        .tab-content.active { display: block; }
+
+        /* Styles for Backend Configurator */
+        .configurator-container { display: flex; gap: 25px; }
+        .config-column { padding: 10px; overflow-y: auto; max-height: 75vh; }
+        .controls-panel { flex: 0 0 38%; border-right: 1px solid var(--color-border); padding-right: 25px; }
+        .specs-panel { flex: 0 0 28%; border-right: 1px solid var(--color-border); padding-right: 25px; }
+        .output-panel { flex: 1; }
+        .control-group { margin-bottom: 25px; }
+        .control-group h3 { font-size: 1.05rem; font-weight: 700; color: var(--color-text); margin-bottom: 12px; border-bottom: 1px solid #ecf0f1; padding-bottom: 8px; }
+        .style-selector { display: flex; flex-wrap: wrap; gap: 8px; }
+        .style-selector button { padding: 8px 15px; font-family: var(--font-family-main); font-size: 0.85rem; font-weight: 500; border: 1px solid var(--color-border); background-color: var(--color-surface); border-radius: 20px; cursor: pointer; transition: all 0.2s ease; flex-grow: 1; }
+        .style-selector button.active { background-color: var(--color-primary); color: white; border-color: var(--color-primary); }
+        .tier-selector { text-align: center; }
+        .tier-slider-labels { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--color-text-muted); margin-top: 5px; padding: 0 5px; }
+        input[type="range"].master-tier { height: 10px; } 
+        input[type="range"].master-tier::-webkit-slider-thumb { width: 20px; height: 20px; }
+        input[type="range"].master-tier::-moz-range-thumb { width: 20px; height: 20px; }
+        input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 7px; background: var(--color-slider-track); border-radius: 5px; outline: none; opacity: 0.9; transition: opacity .2s; }
+        input[type="range"]:hover { opacity: 1; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; background: var(--color-slider-thumb); border-radius: 50%; cursor: pointer; border: 2px solid white; box-shadow: 0 0 5px rgba(0,0,0,0.2); }
+        input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; background: var(--color-slider-thumb); border-radius: 50%; cursor: pointer; border: 2px solid white; box-shadow: 0 0 5px rgba(0,0,0,0.2); }
+        .granular-controls-list { max-height: 350px; overflow-y: auto; padding-right:10px; } 
+        .granular-item, .spec-item { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding: 6px 0; }
+        .granular-item label, .spec-item label { font-size: 0.85rem; font-weight: 500; flex-basis: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom:0; }
+        .granular-item .price-input-group, .spec-item .spec-input-group { display: flex; align-items: center; flex-basis: 58%; }
+        .granular-item input[type="number"], .spec-item input[type="number"] { width: 70px; padding: 5px 7px; font-family: var(--font-family-main); font-size: 0.85rem; border: 1px solid var(--color-border); border-radius: 4px; margin-right: 8px; text-align: right; }
+        .granular-item input[type="range"], .spec-item input[type="range"] { width: calc(100% - 78px); height: 5px; }
+        .specs-panel .spec-item label { flex-basis: 50%;} .specs-panel .spec-item .spec-input-group { flex-basis: 48%; }
+        .specs-panel .spec-item input[type="number"] { width: 60px; } .specs-panel .spec-item input[type="range"] { width: calc(100% - 68px); }
+        .installation-toggle-group { display: flex; align-items: center; margin-bottom: 15px; }
+        .installation-toggle-group .toggle-label { margin-right: 10px; font-weight: 500; font-size: 0.95rem; }
+        .toggle-switch { position: relative; display: inline-block; width: 50px; height: 26px; }
+        .toggle-switch input { display: none; }
+        .toggle-switch .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--color-toggle-bg-off); border-radius: 26px; transition: .4s; }
+        .toggle-switch .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 4px; bottom: 4px; background-color: white; border-radius: 50%; transition: .4s; }
+        input:checked + .slider { background-color: var(--color-toggle-bg-on); }
+        input:checked + .slider:before { transform: translateX(24px); }
+        .installation-costs-inputs { margin-top:10px; padding-left:0; } 
+        .installation-costs-inputs .spec-item label { font-size: 0.85rem; } 
+        .installation-costs-inputs .spec-item input[type="number"] { font-size: 0.85rem; margin-bottom: 8px; padding: 6px 8px;}
+        .estimate-display { margin-top: 20px; padding: 25px; background-color: var(--color-surface); border: 2px solid var(--color-accent); border-radius: 8px; text-align: center; box-shadow: 0 4px 10px rgba(46, 204, 113, 0.1); }
+        .estimate-display h3 { font-size: 1.1rem; font-weight: 500; color: var(--color-text); margin-bottom: 8px; }
+        .estimate-price { font-size: 2.5rem; font-weight: 700; color: var(--color-accent); animation: priceUpdate 0.3s ease-out; margin-top: 5px; }
+        @keyframes priceUpdate { from { opacity: 0.5; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
+        .config-column::-webkit-scrollbar { width: 8px; } .config-column::-webkit-scrollbar-track { background: #f1f1f1; border-radius:4px;}
+        .config-column::-webkit-scrollbar-thumb { background: #ccc; border-radius:4px;} .config-column::-webkit-scrollbar-thumb:hover { background: #aaa; }
+
+        /* Styles for Frontend Estimator (IRP) */
+        .irp-container { max-width: 800px; margin: 0 auto; }
+        .irp-header { display: flex; align-items: center; justify-content: center; padding: 20px 30px; text-align: center; background-color: #fdfdfd; gap: 15px;}
+        .irp-logo { max-height: 50px; width: auto; }
+        .irp-header-text h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 5px; }
+        .irp-header-text p { font-size: 0.95rem; color: var(--color-text-muted); margin:0; }
+        .irp-progress-bar { background: #e9ecef; height: 8px; margin: 0 30px 20px 30px; border-radius: 4px; overflow: hidden; }
+        .irp-progress-fill { background: var(--color-primary); height: 100%; width: 0%; transition: width 0.4s ease; }
+        .irp-step { display: none; padding: 15px 30px 25px 30px; animation: irp-fadeIn 0.5s ease-out; }
+        .irp-step.active { display: block; }
+        @keyframes irp-fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .irp-step-title { font-size: 1.25rem; font-weight: 700; margin-bottom: 10px; color:var(--color-primary); }
+        .irp-step-instruction { font-size: 0.9rem; color: var(--color-text-muted); margin-bottom: 20px; }
+        
+        .irp-style-visuals { display: flex; justify-content: space-around; gap: 15px; margin-bottom: 20px; }
+        .irp-style-visual-item { text-align: center; flex: 1; max-width: 30%; /* Ensure they don't get too wide */ }
+        .irp-style-visual-item img {
+            max-width: 100%; height: auto; max-height: 200px; /* Control height */
+            border: 1px solid var(--color-border); border-radius: 6px;
+            margin-bottom: 8px; object-fit: contain; /* Ensure image fits nicely */
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .irp-style-visual-item p { font-size: 0.8rem; font-weight: 500; color: var(--color-text-muted); }
+
+        .irp-options-grid { display: grid; gap: 15px; }
+        .irp-option-card { background-color: var(--color-surface); border: 2px solid var(--color-border); border-radius: 8px; padding: 18px; text-align: center; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .irp-option-card:hover { border-color: var(--color-primary); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        .irp-option-card.selected { border-color: var(--color-primary); background-color: #eaf5ff; box-shadow: 0 0 0 2px var(--color-primary) inset; }
+        .irp-option-card h4 { font-size: 1.05rem; margin-bottom: 8px; font-weight: 500; }
+        .irp-option-card p { font-size: 0.8rem; color: var(--color-text-muted); }
+        .irp-options-grid.three-cols { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+        .irp-options-grid.swatches { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+        .irp-swatch { width: 40px; height: 40px; border-radius: 50%; margin: 0 auto 8px auto; border: 2px solid white; box-shadow: 0 0 5px rgba(0,0,0,0.2); }
+        .irp-input-group { margin-bottom: 18px; }
+        .irp-input-group label { display: block; font-weight: 500; margin-bottom: 5px; font-size: 0.85rem; }
+        .irp-input-group input[type="text"], .irp-input-group input[type="email"], .irp-input-group input[type="tel"], .irp-input-group input[type="number"], .irp-input-group select { width: 100%; padding: 10px 12px; font-family: var(--font-family-main); font-size: 0.9rem; border: 1px solid var(--color-border); border-radius: 6px; transition: border-color 0.2s ease; }
+        .irp-input-group input:focus, .irp-input-group select:focus { border-color: var(--color-primary); outline: none; box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2); }
+        .irp-toggle-group .toggle-label { font-size: 0.9rem; } 
+        .irp-navigation { display: flex; justify-content: space-between; align-items:center; margin-top: 25px; padding: 20px 0px 5px 0px; background-color: transparent; }
+        .irp-btn { padding: 10px 22px; font-family: var(--font-family-main); font-size: 0.9rem; font-weight: 500; border: none; border-radius: 22px; cursor: pointer; transition: all 0.2s ease; text-decoration: none; }
+        .irp-btn-primary { background-color: var(--color-primary); color: white; }
+        .irp-btn-primary:hover { background-color: #2980b9; }
+        .irp-btn-secondary { background-color: var(--color-secondary); color: white; }
+        .irp-btn-secondary:hover { background-color: #7f8c8d; }
+        .irp-btn:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+        .irp-estimate-summary { background-color: #f0f4f8; padding: 18px; border-radius: 8px; margin-bottom: 18px; border: 1px solid var(--color-border); }
+        .irp-estimate-summary h4 { font-size: 1.05rem; margin-bottom: 12px; color: var(--color-primary); }
+        .irp-estimate-summary p { margin-bottom: 7px; font-size: 0.9rem; display:flex; justify-content: space-between;}
+        .irp-estimate-summary p strong { font-weight: 700; color: var(--color-text); }
+        .irp-estimate-total { font-size: 1.4rem; font-weight: 700; color: var(--color-accent); text-align: right; margin-top:12px; padding-top:12px; border-top:1px dashed var(--color-border); }
+        .irp-disclaimer { font-size: 0.75rem; color: var(--color-text-muted); margin-top: 12px; text-align: center; }
+        #irpFormResponseMessage { margin-top: 12px; padding: 8px; border-radius: 6px; text-align: center; font-size: 0.85rem; }
+        #irpFormResponseMessage.success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        #irpFormResponseMessage.error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .irp-test-data-buttons { margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; /* Center buttons */ }
+        .irp-test-data-buttons button { 
+            background-color: #e0e6e9; color: var(--color-text); font-size: 0.8rem;
+            padding: 7px 12px; border: 1px solid #c5ced4; border-radius: 15px; cursor: pointer;
+            font-weight: 500;
+        }
+        .irp-test-data-buttons button:hover { background-color: #d0d8dc; }
+
+
+        @media (max-width: 1200px) { 
+            .configurator-container { flex-direction: column; }
+            .controls-panel, .specs-panel, .output-panel {
+                flex: 1 1 100%; border-right: none; padding-right: 10px; margin-bottom: 20px; max-height: none; 
+            }
+            .controls-panel { border-bottom: 1px solid var(--color-border); padding-bottom: 20px; }
+            .specs-panel { border-bottom: 1px solid var(--color-border); padding-bottom: 20px; }
+        }
+        @media (max-width: 768px) { /* Adjusted from 600px for better stacking of door visuals */
+             .irp-style-visuals { flex-direction: column; align-items: center;}
+             .irp-style-visual-item { max-width: 60%; margin-bottom: 15px;} /* Allow visuals to be a bit larger when stacked */
+        }
+        @media (max-width: 600px) {
+            .irp-options-grid.three-cols, .irp-options-grid.swatches { grid-template-columns: 1fr; }
+            .irp-header { padding: 20px; flex-direction: column; gap:10px; }
+            .irp-logo { max-height: 40px; }
+            .irp-header-text h1 { font-size: 1.4rem; }
+             .irp-header-text p { font-size: 0.9rem; }
+            .irp-step { padding: 20px; }
+            .irp-progress-bar { margin-left: 20px; margin-right: 20px;}
+        }
+
+    </style>
+</head>
+<body>
+    <h1 class="page-main-title">Integrity Package Management</h1>
+
+    <div class="tab-navigation">
+        <button class="tab-button active" data-tab="frontendTabContent">Frontend - Quoting Tool</button>
+        <button class="tab-button" data-tab="backendTabContent">Backend - Pricing Adjuster</button>
+    </div>
+
+    <!-- Frontend Tab Content (Integrity Pro-Ready Packages) -->
+    <div id="frontendTabContent" class="tab-content active">
+        <div class="irp-container">
+            <div class="irp-header">
+                <img src="https://integritytrim.com/wp-content/uploads/2025/06/integrity_logo.png" alt="Integrity Distributors Logo" class="irp-logo">
+                <div class="irp-header-text">
+                    <h1>Integrity Pro-Ready Packages</h1>
+                    <p id="irpWelcomeMessage">Design & Estimate Your NWA Door & Trim Package</p>
+                </div>
+            </div>
+            <div class="irp-progress-bar">
+                <div class="irp-progress-fill" id="irpProgressBar"></div>
+            </div>
+            <form id="irpEstimatorForm">
+                <div class="irp-step active" id="irpStep0"> <!-- Welcome Step -->
+                    <h2 class="irp-step-title" style="text-align:center;">Welcome!</h2>
+                    <p class="irp-step-instruction" style="text-align:center;">Quickly estimate expertly curated door and trim packages for your Northwest Arkansas projects. Select your style, tier, and project details to begin.</p>
+                </div>
+                <div class="irp-step" id="irpStep1"> <!-- Style Selection -->
+                    <h2 class="irp-step-title">1. Choose Your Style</h2>
+                    <p class="irp-step-instruction">Select the package style that best fits your project by clicking an image or button below.</p>
+                    <div class="irp-style-visuals">
+                        <div class="irp-style-visual-item" data-style="Traditional">
+                            <img src="http://integritytrim.com/wp-content/uploads/2025/06/package_traditional.png" alt="Traditional Style Door">
+                            <p>Traditional</p>
+                        </div>
+                        <div class="irp-style-visual-item" data-style="Modern">
+                            <img src="http://integritytrim.com/wp-content/uploads/2025/06/package_modern.png" alt="Modern Style Door">
+                            <p>Modern</p>
+                        </div>
+                        <div class="irp-style-visual-item" data-style="Shaker">
+                            <img src="http://integritytrim.com/wp-content/uploads/2025/06/package_shaker.png" alt="Shaker Style Door">
+                            <p>Shaker</p>
+                        </div>
+                    </div>
+                    <div class="irp-options-grid three-cols" id="irpStyleSelector">
+                        <div class="irp-option-card" data-style="Traditional"><h4>Traditional</h4><p>Timeless appeal with classic details for enduring quality.</p></div>
+                        <div class="irp-option-card" data-style="Modern"><h4>Modern</h4><p>Clean lines and minimalist aesthetics for sleek finishes.</p></div>
+                        <div class="irp-option-card" data-style="Shaker"><h4>Shaker</h4><p>Versatile simplicity and enduring charm; a favorite.</p></div>
+                    </div>
+                </div>
+                <div class="irp-step" id="irpStep2"> <!-- Tier Selection -->
+                    <h2 class="irp-step-title">2. Select Your Package Tier</h2>
+                    <p class="irp-step-instruction">Each style is available in three distinct tiers. Choose one.</p>
+                    <div class="irp-options-grid three-cols" id="irpTierSelector">
+                        <div class="irp-option-card" data-tier="Essentials"><h4>Essentials</h4><p>Great Value & Quality Basics. Efficiently supplied.</p></div>
+                        <div class="irp-option-card" data-tier="Select"><h4>Select</h4><p>Upgraded Feel & Popular Features. Enhanced materials.</p></div>
+                        <div class="irp-option-card" data-tier="Premium"><h4>Premium</h4><p>Luxury Details & Maximum Impact. Top-tier components.</p></div>
+                    </div>
+                </div>
+                <div class="irp-step" id="irpStep3"> <!-- Refine Options -->
+                    <h2 class="irp-step-title">3. Refine Your Package Options</h2>
+                    <p class="irp-step-instruction">Personalize your selected package with these curated options:</p>
+                    <div id="irpCustomizationOptions">
+                        <div class="irp-input-group"><label>Hardware Finish:</label><div class="irp-options-grid swatches">
+                            <div class="irp-option-card" data-option-key="hardwareFinish" data-option-value="satin_nickel"><div class="irp-swatch" style="background-color: #c0c0c0;"></div><p>Satin Nickel</p></div>
+                            <div class="irp-option-card" data-option-key="hardwareFinish" data-option-value="matte_black"><div class="irp-swatch" style="background-color: #333333;"></div><p>Matte Black</p></div>
+                            <div class="irp-option-card" data-option-key="hardwareFinish" data-option-value="satin_brass"><div class="irp-swatch" style="background-color: #b08d57;"></div><p>Satin Brass</p></div>
+                        </div></div>
+                    </div>
+                </div>
+                <div class="irp-step" id="irpStep4"> <!-- Project Specs -->
+                    <h2 class="irp-step-title">4. Project Specifications</h2>
+                    <p class="irp-step-instruction">Tell us about your NWA project to tailor the estimate:</p>
+                    <div class="irp-test-data-buttons">
+                        <button type="button" class="irp-btn-test-data" data-preset="small">Small Home (~1500 sq ft)</button>
+                        <button type="button" class="irp-btn-test-data" data-preset="medium">Medium Home (~2500 sq ft)</button>
+                        <button type="button" class="irp-btn-test-data" data-preset="large">Large Home (~4000 sq ft)</button>
+                    </div>
+                    <div class="irp-input-group"><label for="irpInteriorDoors">Approx. # Interior Doors:</label><input type="number" id="irpInteriorDoors" name="interiorDoors" value="20" min="1" required></div>
+                    <div class="irp-input-group"><label for="irpExteriorDoors"># Exterior Doors:</label><input type="number" id="irpExteriorDoors" name="exteriorDoors" value="3" min="1" required></div>
+                    <div class="irp-input-group"><label for="irpSqFt">Approx. Heated Sq Ft (for trim):</label><input type="number" id="irpSqFt" name="sqFt" value="2200" min="500" step="50" required></div>
+                    <div class="irp-input-group"><label for="irpWindows">Approx. # Windows (for casing):</label><input type="number" id="irpWindows" name="windows" value="15" min="0" step="1"></div>
+                    <div class="irp-input-group"><label for="irpMainLivingSqFt">Approx. Main Living SqFt (for crown):</label><input type="number" id="irpMainLivingSqFt" name="mainLivingSqFt" value="800" min="0" step="1"></div>
+                </div>
+                <div class="irp-step" id="irpStep5"> <!-- Installation -->
+                    <h2 class="irp-step-title">5. Optional Turnkey Installation</h2>
+                    <p class="irp-step-instruction">Would you like an estimate for professional installation?</p>
+                    <div class="irp-toggle-group">
+                        <span class="toggle-label">Add Installation by Integrity Crews?</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="irpIncludeInstallation" name="includeInstallation">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <p class="irp-step-instruction" style="font-size:0.9em; margin-top:15px;">Our experienced NWA teams handle complete door and trim installation.</p>
+                </div>
+                <div class="irp-step" id="irpStep6"> <!-- Contact Info -->
+                    <h2 class="irp-step-title">6. Your Estimate is Almost Ready!</h2>
+                    <p class="irp-step-instruction">To view your estimate and receive a copy by email:</p>
+                     <div class="irp-test-data-buttons"> 
+                        <button type="button" class="irp-btn-test-data" id="fillTestContactBtn">Fill with Test Contact Info</button>
+                    </div>
+                    <div class="irp-input-group"><label for="irpContactName">Full Name*</label><input type="text" id="irpContactName" name="contactName" required></div>
+                    <div class="irp-input-group"><label for="irpContactEmail">Email Address*</label><input type="email" id="irpContactEmail" name="contactEmail" required></div>
+                    <div class="irp-input-group"><label for="irpContactPhone">Phone Number</label><input type="tel" id="irpContactPhone" name="contactPhone"></div>
+                    <div class="irp-input-group"><label for="irpProjectZip">Project ZIP Code (NWA)*</label><input type="text" id="irpProjectZip" name="projectZip" required pattern="[0-9]{5}" title="Enter a 5-digit NWA ZIP code"></div>
+                    <div class="irp-input-group"><label for="irpUserRole">I am a:</label><select id="irpUserRole" name="userRole"><option value="builder">Builder</option><option value="contractor">Contractor</option><option value="homeowner">Homeowner</option><option value="other">Other</option></select></div>
+                    <p style="font-size:0.8em; color:var(--color-text-muted);">We respect your privacy. Your information will only be used to provide your estimate and discuss your project.</p>
+                </div>
+                <div class="irp-step" id="irpStep7"> <!-- Estimate Display -->
+                    <h2 class="irp-step-title">Your Integrity Pro-Ready Package Estimate</h2>
+                    <div class="irp-estimate-summary" id="irpEstimateSummary">
+                        <h4>Estimate Details:</h4>
+                        <p><span>Selected Package:</span> <strong id="summaryPackage">N/A</strong></p>
+                        <p><span>Key Options:</span> <strong id="summaryOptions">N/A</strong></p><hr style="margin:10px 0; border-color: var(--color-border);">
+                        <p><span>Est. Material Price:</span> <strong id="summaryMaterialPrice">$0.00</strong></p>
+                        <p id="summaryInstallP" style="display:none;"><span>Est. Installation:</span> <strong id="summaryInstallPrice">$0.00</strong></p>
+                        <p><span>Est. NWA Sales Tax (9.75%):</span> <strong id="summarySalesTax">$0.00</strong></p>
+                        <p class="irp-estimate-total"><span>Estimated Total:</span> <strong id="summaryTotalPrice">$0.00</strong></p>
+                    </div>
+                    <p class="irp-disclaimer">This is a preliminary estimate. Actual pricing requires a detailed project take-off. Prices subject to change.</p>
+                    <div id="irpFormResponseMessage"></div>
+                </div>
+                <div class="irp-navigation">
+                    <button type="button" class="irp-btn irp-btn-secondary" id="irpPrevBtn" style="display: none;">Previous</button>
+                    <button type="button" class="irp-btn irp-btn-primary" id="irpNextBtn">Start Your Estimate</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Backend Tab Content (Integrity Package Explorer) -->
+    <div id="backendTabContent" class="tab-content">
+        <!-- Copied from previous full HTML output for backend tool -->
+        <div class="configurator-container" id="backendConfigurator">
+            <div class="controls-panel config-column">
+                <div class="control-group"><h3>1. Select Package Style</h3><div class="style-selector" id="backendStyleSelector"><button data-style="Traditional" class="active">Traditional</button><button data-style="Modern">Modern</button><button data-style="Shaker">Shaker</button></div></div>
+                <div class="control-group"><h3>2. Select Quality Tier</h3><div class="tier-selector"><input type="range" class="master-tier" id="backendMasterTierSlider" min="0" max="2" value="0" step="1"><div class="tier-slider-labels"><span>Essentials</span><span>Select</span><span>Premium</span></div></div></div>
+                <div class="control-group"><h3>3. Adjust Component Unit Prices</h3><div class="granular-controls-list" id="backendGranularControlsList"></div></div>
+            </div>
+            <div class="specs-panel config-column">
+                <div class="control-group"><h3>4. House Specifications (for Backend Test)</h3><div class="house-specs-inputs" id="backendHouseSpecsInputs">
+                    <div class="spec-item"><label for="backendSqFtInput">Total Heated Sq Ft:</label><div class="spec-input-group"><input type="number" id="backendSqFtInput" value="2200" min="500" step="50"><input type="range" id="backendSqFtSlider" value="2200" min="500" max="6000" step="50"></div></div>
+                    <div class="spec-item"><label for="backendInteriorDoorsInput"># Interior Doors:</label><div class="spec-input-group"><input type="number" id="backendInteriorDoorsInput" value="21" min="1" step="1"><input type="range" id="backendInteriorDoorsSlider" value="21" min="1" max="50" step="1"></div></div>
+                    <div class="spec-item"><label for="backendExteriorDoorsInput"># Exterior Doors:</label><div class="spec-input-group"><input type="number" id="backendExteriorDoorsInput" value="3" min="1" step="1"><input type="range" id="backendExteriorDoorsSlider" value="3" min="1" max="10" step="1"></div></div>
+                    <div class="spec-item"><label for="backendWindowsInput"># Windows (casing):</label><div class="spec-input-group"><input type="number" id="backendWindowsInput" value="15" min="0" step="1"><input type="range" id="backendWindowsSlider" value="15" min="0" max="60" step="1"></div></div>
+                    <div class="spec-item"><label for="backendMainLivingSqFtInput">Main Living SqFt (crown):</label><div class="spec-input-group"><input type="number" id="backendMainLivingSqFtInput" value="800" min="0" step="50"><input type="range" id="backendMainLivingSqFtSlider" value="800" min="100" max="3000" step="50"></div></div>
+                    <div class="spec-item"><label for="backendWasteFactorInput">Trim Waste Factor (%):</label><div class="spec-input-group"><input type="number" id="backendWasteFactorInput" value="10" min="0" max="30" step="1"><input type="range" id="backendWasteFactorSlider" value="10" min="0" max="30" step="1"></div></div>
+                    <div class="spec-item"><label for="backendSalesTaxRateInput">Sales Tax Rate (%):</label><div class="spec-input-group"><input type="number" id="backendSalesTaxRateInput" value="9.5" min="0" max="15" step="0.01"><input type="range" id="backendSalesTaxRateSlider" value="9.5" min="0" max="15" step="0.01"></div></div>
+                </div></div>
+            </div>
+            <div class="output-panel config-column">
+                <div class="control-group"><h3>5. Optional Installation (for Backend Test)</h3><div class="installation-toggle-group"><span class="toggle-label">Include Installation?</span><label class="toggle-switch"><input type="checkbox" id="backendIncludeInstallationCheckbox"><span class="slider"></span></label></div><div class="installation-costs-inputs" id="backendInstallationCostsInputsDiv" style="display:none;">
+                    <div class="spec-item"><label for="backendInstallIntDoorInput">Int. Door ($/ea):</label><div class="spec-input-group"><input type="number" id="backendInstallIntDoorInput" value="75" min="0" step="1"><input type="range" id="backendInstallIntDoorSlider" value="75" min="25" max="200" step="1"></div></div>
+                    <div class="spec-item"><label for="backendInstallExtDoorInput">Ext. Door ($/ea):</label><div class="spec-input-group"><input type="number" id="backendInstallExtDoorInput" value="150" min="0" step="1"><input type="range" id="backendInstallExtDoorSlider" value="150" min="50" max="500" step="1"></div></div>
+                    <div class="spec-item"><label for="backendInstallTrimLFInput">Trim ($/LF):</label><div class="spec-input-group"><input type="number" id="backendInstallTrimLFInput" value="2.50" min="0" step="0.01"><input type="range" id="backendInstallTrimLFSlider" value="2.50" min="1.00" max="10.00" step="0.01"></div></div>
+                </div></div>
+                <div class="estimate-display"><h3 id="backendEstimateTitle">Estimated Material Package Price:</h3><div class="estimate-price" id="backendEstimatePrice">$0.00</div></div>
+            </div>
+        </div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    // --- SHARED DATA MODEL (Backend tool will modify this directly) ---
+    let sharedPackageData = {
+        "Traditional": { 
+            "Essentials": { components: { int_door_trad_ess: { name: "Carrara Int. Door 6'8\" HC", unit: "each", price: 90.00, type: "interiorDoor"}, ext_door_trad_ess: { name: "Steel Entry Door (Basic 6-Panel)", unit: "each", price: 220.00, type: "exteriorDoor" }, base_trad_ess: { name: "MDF Base 3 1/4\" Colonial", unit: "LF", price: 0.75, category: "baseboard" }, case_trad_ess: { name: "MDF Casing 2 1/4\" Colonial", unit: "LF", price: 0.65, category: "casing" }, fjp_1x4_trad_ess: { name: "1x4 FJ Pine Primed (General)", unit: "LF", price: 1.02, category: "generalTrim" }, hardware_trad_ess: { name: "Hardware Set (Traditional Basic)", unit: "perDoorSet", price: 20.00, type: "hardware" } }, installation: { intDoor: 75, extDoor: 150, trimLF: 2.50 }, options: { hardwareFinish: ["satin_nickel", "aged_bronze"] } },
+            "Select": { components: { int_door_trad_sel: { name: "Carrara Int. Door 6'8\" SC", unit: "each", price: 130.00, type: "interiorDoor"}, ext_door_trad_sel: { name: "Fiberglass Entry (Trad. 1/2 Lite)", unit: "each", price: 475.00, type: "exteriorDoor" }, base_trad_sel: { name: "Poplar Base 4 1/4\" Colonial", unit: "LF", price: 2.30, category: "baseboard" }, case_trad_sel: { name: "Poplar Casing 3 1/4\" Colonial", unit: "LF", price: 2.10, category: "casing" }, crown_trad_sel: { name: "Poplar Crown 3 1/4\" (Optional)", unit: "LF", price: 2.60, category: "crown" }, hardware_trad_sel: { name: "Hardware Set (Traditional Mid)", unit: "perDoorSet", price: 45.00, type: "hardware" } }, installation: { intDoor: 85, extDoor: 175, trimLF: 3.00 }, options: { hardwareFinish: ["satin_nickel", "aged_bronze", "matte_black"] } },
+            "Premium": { components: { int_door_trad_prem: { name: "Carrara Int. Door 8'0\" SC", unit: "each", price: 195.00, type: "interiorDoor"}, ext_door_trad_prem: { name: "Premium FG Entry (Trad. Deco Glass)", unit: "each", price: 850.00, type: "exteriorDoor" }, base_trad_prem: { name: "Poplar Base 5 1/4\" Sculpted", unit: "LF", price: 3.75, category: "baseboard" }, case_trad_prem: { name: "Poplar Casing 4 1/4\" Sculpted", unit: "LF", price: 3.25, category: "casing" }, crown_trad_prem: { name: "Poplar Crown 5 1/4\" (Included)", unit: "LF", price: 4.20, category: "crown" }, hardware_trad_prem: { name: "Hardware Set (Traditional Designer)", unit: "perDoorSet", price: 80.00, type: "hardware" } }, installation: { intDoor: 100, extDoor: 220, trimLF: 3.75 }, options: { hardwareFinish: ["satin_nickel", "aged_bronze", "satin_brass", "matte_black"] }  }
+        },
+        "Modern": { 
+            "Essentials": { components: { int_door_mod_ess: { name: "Primed Slab Interior Door HC", unit: "each", price: 85.00, type: "interiorDoor"}, ext_door_mod_ess: { name: "Smooth FG Entry (No Lite)", unit: "each", price: 280.00, type: "exteriorDoor" }, base_mod_ess: { name: "MDF Base 3 1/2\" Sq Edge", unit: "LF", price: 0.70, category: "baseboard" }, case_mod_ess: { name: "MDF Casing 2 1/2\" Sq Edge", unit: "LF", price: 0.60, category: "casing" }, hardware_mod_ess: { name: "Hardware Set (Modern Basic)", unit: "perDoorSet", price: 25.00, type: "hardware" } }, installation: { intDoor: 75, extDoor: 160, trimLF: 2.60 }, options: { hardwareFinish: ["matte_black", "satin_nickel"] }  },
+            "Select": {  components: { int_door_mod_sel: { name: "Primed Slab Interior Door SC", unit: "each", price: 120.00, type: "interiorDoor"}, ext_door_mod_sel: { name: "Smooth FG Entry (Full Lite Frosted)", unit: "each", price: 520.00, type: "exteriorDoor" }, base_mod_sel: { name: "Poplar Base 4 1/2\" Sq Edge", unit: "LF", price: 2.40, category: "baseboard" }, case_mod_sel: { name: "Poplar Casing 3 1/2\" Sq Edge", unit: "LF", price: 2.20, category: "casing" }, hardware_mod_sel: { name: "Hardware Set (Modern Mid)", unit: "perDoorSet", price: 50.00, type: "hardware" } }, installation: { intDoor: 85, extDoor: 185, trimLF: 3.10 }, options: { hardwareFinish: ["matte_black", "satin_nickel", "satin_brass"] }  },
+            "Premium": { components: { int_door_mod_prem: { name: "Primed Slab Interior Door 8'0\" SC", unit: "each", price: 190.00, type: "interiorDoor"}, ext_door_mod_prem: { name: "Premium Smooth FG Entry (Pivot Look)", unit: "each", price: 950.00, type: "exteriorDoor" }, base_mod_prem: { name: "Poplar Base 5 1/2\" Sq Edge", unit: "LF", price: 3.80, category: "baseboard" }, case_mod_prem: { name: "Poplar Casing Minimalist", unit: "LF", price: 3.30, category: "casing" }, hardware_mod_prem: { name: "Hardware Set (Modern Designer)", unit: "perDoorSet", price: 85.00, type: "hardware" } }, installation: { intDoor: 100, extDoor: 240, trimLF: 3.85 }, options: { hardwareFinish: ["matte_black", "satin_brass", "polished_chrome"] }  }
+        },
+        "Shaker": { 
+            "Essentials": { components: { int_door_shake_ess: { name: "Monroe 2P Shaker HC", unit: "each", price: 90.00, type: "interiorDoor"}, ext_door_shake_ess: { name: "FG Entry (Craftsman 3-Lite Top)", unit: "each", price: 380.00, type: "exteriorDoor" }, base_shake_ess: { name: "FJP Base 3 1/4\" Flat Stock", unit: "LF", price: 1.15, category: "baseboard" }, case_shake_ess: { name: "FJP Casing 2 1/4\" Flat Stock", unit: "LF", price: 1.05, category: "casing" }, hardware_shake_ess: { name: "Hardware Set (Farmhouse Basic)", unit: "perDoorSet", price: 23.00, type: "hardware" } }, installation: { intDoor: 75, extDoor: 155, trimLF: 2.55 }, options: { hardwareFinish: ["matte_black", "satin_nickel"] } },
+            "Select": { components: { int_door_shake_sel: { name: "Rockport 5P Shaker SC", unit: "each", price: 135.00, type: "interiorDoor"}, ext_door_shake_sel: { name: "FG Entry (Shaker Style 6-Lite)", unit: "each", price: 550.00, type: "exteriorDoor" }, base_shake_sel: { name: "Poplar Base 5 1/4\" Flat Stock", unit: "LF", price: 2.50, category: "baseboard" }, case_shake_sel: { name: "Poplar Casing 3 1/4\" Flat Stock", unit: "LF", price: 2.30, category: "casing" }, window_stool_shake_sel: { name: "Poplar Window Stool 1x4 Flat (Opt)", unit: "LF", price: 2.00, category: "generalTrim"}, hardware_shake_sel: { name: "Hardware Set (Farmhouse Mid)", unit: "perDoorSet", price: 48.00, type: "hardware" } }, installation: { intDoor: 85, extDoor: 180, trimLF: 3.05 }, options: { hardwareFinish: ["matte_black", "satin_nickel", "aged_bronze"] } },
+            "Premium": {  components: { int_door_shake_prem: { name: "Rockport 5P Shaker 8'0\" SC", unit: "each", price: 200.00, type: "interiorDoor"}, ext_door_shake_prem: { name: "Premium FG Entry (Shaker Sidelites)", unit: "each", price: 1100.00, type: "exteriorDoor" }, base_shake_prem: { name: "Poplar Base 7 1/4\" Flat Stock", unit: "LF", price: 4.00, category: "baseboard" }, case_shake_prem: { name: "Poplar Casing Header Detail", unit: "LF", price: 3.50, category: "casing" }, hardware_shake_prem: { name: "Hardware Set (Farmhouse Designer)", unit: "perDoorSet", price: 82.00, type: "hardware" } }, installation: { intDoor: 100, extDoor: 250, trimLF: 3.90 }, options: { hardwareFinish: ["matte_black", "satin_brass", "satin_nickel"] } }
+        }
+    };
+    // Backend tool uses a deep copy so its granular display isn't overwritten by frontend's simpler componentPrice model
+    let backendDisplayPackageData = JSON.parse(JSON.stringify(sharedPackageData));
+
+
+    // --- TAB SWITCHING LOGIC ---
+    const tabButtons = document.querySelectorAll('.tab-button');
+    const tabContents = document.querySelectorAll('.tab-content');
+
+    tabButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            tabButtons.forEach(btn => btn.classList.remove('active'));
+            button.classList.add('active');
+            const targetTab = button.dataset.tab;
+            tabContents.forEach(content => {
+                content.classList.toggle('active', content.id === targetTab);
+            });
+            if (targetTab === 'frontendTabContent') {
+                irpCalculateAndDisplayFinalEstimate(); 
+            } else if (targetTab === 'backendTabContent') {
+                backendPopulateGranularControls(); // Refresh backend view with current sharedPackageData
+            }
+        });
+    });
+
+    // --- BACKEND TOOL LOGIC ---
+    const backendStyleSelector = document.getElementById('backendStyleSelector');
+    const backendMasterTierSlider = document.getElementById('backendMasterTierSlider');
+    const backendGranularControlsList = document.getElementById('backendGranularControlsList');
+    const backendEstimatePriceEl = document.getElementById('backendEstimatePrice');
+    const backendEstimateTitleEl = document.getElementById('backendEstimateTitle');
+    const backendIncludeInstallationCheckbox = document.getElementById('backendIncludeInstallationCheckbox');
+    const backendInstallationCostsInputsDiv = document.getElementById('backendInstallationCostsInputsDiv');
+    
+    let backendCurrentStyle = "Traditional";
+    const backendTierMap = ["Essentials", "Select", "Premium"];
+
+    function backendPopulateGranularControls() {
+        backendGranularControlsList.innerHTML = '';
+        const tierName = backendTierMap[backendMasterTierSlider.value];
+        // Use sharedPackageData to get the *actual current prices* to display
+        const componentsToDisplay = sharedPackageData[backendCurrentStyle]?.[tierName]?.components || {};
+        
+        // Iterate over the keys (component IDs) of the components object
+        for (const compId in componentsToDisplay) {
+            if (Object.hasOwnProperty.call(componentsToDisplay, compId)) {
+                const comp = componentsToDisplay[compId]; // This is the object with name, unit, price, etc.
+                
+                // Use the price from sharedPackageData as the display price
+                const displayPrice = comp.price; 
+                
+                let minSliderPrice = (comp.price * 0.7).toFixed(2);
+                let maxSliderPrice = (comp.price * 1.3).toFixed(2);
+                if (parseFloat(minSliderPrice) >= parseFloat(maxSliderPrice) || comp.price === 0) {
+                     minSliderPrice = (comp.price > 0.5) ? (comp.price - 0.5).toFixed(2) : "0.00";
+                     maxSliderPrice = (comp.price + 0.5).toFixed(2);
+                     if (comp.price === 0 && parseFloat(maxSliderPrice) <= 0) maxSliderPrice = "1.00";
+                }
+                if (parseFloat(minSliderPrice) < 0) minSliderPrice = "0.00";
+
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'granular-item';
+                const numberInputId = `backend_${compId}_price_input`; // Use compId for uniqueness
+                const rangeSliderId = `backend_${compId}_price_slider`; // Use compId
+                itemDiv.innerHTML = `
+                    <label for="${numberInputId}" title="${comp.name} (${comp.unit})">${comp.name}</label>
+                    <div class="price-input-group">
+                        <input type="number" id="${numberInputId}" value="${displayPrice.toFixed(2)}" step="0.01" data-comp-id="${compId}" data-style="${backendCurrentStyle}" data-tier="${tierName}">
+                        <input type="range" id="${rangeSliderId}" value="${displayPrice}" data-comp-id="${compId}" min="${minSliderPrice}" max="${maxSliderPrice}" step="0.01" data-style="${backendCurrentStyle}" data-tier="${tierName}">
+                    </div>`;
+                backendGranularControlsList.appendChild(itemDiv);
+                document.getElementById(numberInputId).addEventListener('input', backendHandleGranularPriceChange);
+                document.getElementById(rangeSliderId).addEventListener('input', backendHandleGranularSliderChange);
+            }
+        }
+        backendCalculateAndDisplayEstimate();
+    }
+
+    function backendHandleStyleChange(event) {
+        if (event.target.tagName === 'BUTTON') {
+            backendCurrentStyle = event.target.dataset.style;
+            backendMasterTierSlider.value = 0;
+            document.querySelectorAll('#backendStyleSelector button').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            backendPopulateGranularControls();
+            backendUpdateInstallationDefaults();
+        }
+    }
+
+    function backendHandleMasterTierChange() {
+        backendPopulateGranularControls();
+        backendUpdateInstallationDefaults();
+    }
+
+    function backendHandleGranularPriceChange(event) {
+        const compId = event.target.dataset.compId;
+        const style = event.target.dataset.style;
+        const tier = event.target.dataset.tier;
+        let newPrice = parseFloat(event.target.value);
+
+        const componentRef = sharedPackageData[style]?.[tier]?.components[compId];
+        if (isNaN(newPrice) || newPrice < 0) {
+            newPrice = componentRef ? componentRef.price : 0;
+            event.target.value = newPrice.toFixed(2);
+        }
+        
+        if(componentRef) componentRef.price = newPrice; // Update SHARED data model
+        const slider = document.getElementById(`backend_${compId}_price_slider`);
+        if (slider) slider.value = newPrice;
+        backendCalculateAndDisplayEstimate();
+    }
+
+    function backendHandleGranularSliderChange(event) {
+        const compId = event.target.dataset.compId;
+        const style = event.target.dataset.style;
+        const tier = event.target.dataset.tier;
+        const newPrice = parseFloat(event.target.value);
+
+        const componentRef = sharedPackageData[style]?.[tier]?.components[compId];
+        if(componentRef) componentRef.price = newPrice; // Update SHARED data model
+        document.getElementById(`backend_${compId}_price_input`).value = newPrice.toFixed(2);
+        backendCalculateAndDisplayEstimate();
+    }
+    
+    function backendUpdateInstallationDefaults() {
+        const tierName = backendTierMap[backendMasterTierSlider.value];
+        const installDefaults = sharedPackageData[backendCurrentStyle]?.[tierName]?.installation ||
+                                sharedPackageData[backendCurrentStyle]?.[backendTierMap[0]]?.installation ||
+                                { intDoor: 75, extDoor: 150, trimLF: 2.50 };
+        
+        backendSyncInputAndSliderByIds('backendInstallIntDoorInput', 'backendInstallIntDoorSlider', installDefaults.intDoor);
+        backendSyncInputAndSliderByIds('backendInstallExtDoorInput', 'backendInstallExtDoorSlider', installDefaults.extDoor);
+        backendSyncInputAndSliderByIds('backendInstallTrimLFInput', 'backendInstallTrimLFSlider', installDefaults.trimLF);
+    }
+
+    function backendSyncInputAndSliderByIds(numberId, sliderId, value) {
+        const numberInput = document.getElementById(numberId);
+        const rangeSlider = document.getElementById(sliderId);
+        if(numberInput) numberInput.value = parseFloat(value).toFixed(numberInput.step.includes('.') ? 2:0);
+        if(rangeSlider) rangeSlider.value = value;
+    }
+    
+    function backendSetupBidirectionalSync(numberId, sliderId) {
+        const numberInput = document.getElementById(numberId);
+        const rangeSlider = document.getElementById(sliderId);
+        if(!numberInput || !rangeSlider) return;
+
+        const step = parseFloat(numberInput.step) || 1;
+        const decimals = (step.toString().includes('.')) ? (step.toString().split('.')[1] || []).length : 0;
+
+        numberInput.addEventListener('input', () => {
+            let val = parseFloat(numberInput.value);
+            const min = parseFloat(rangeSlider.min); const max = parseFloat(rangeSlider.max);
+            if(isNaN(val)) val = min; if(val < min) val = min; if(val > max) val = max;
+            rangeSlider.value = val;
+            numberInput.value = val.toFixed(decimals);
+            
+            const tierName = backendTierMap[backendMasterTierSlider.value];
+            if (numberId.startsWith("backendInstall")) {
+                 const key = numberId.replace("backendInstall","").replace("Input","").toLowerCase();
+                 if(sharedPackageData[backendCurrentStyle]?.[tierName]?.installation) {
+                    // Ensure the key matches the structure (intDoor, extDoor, trimLF)
+                    const installKey = key.charAt(0).toLowerCase() + key.slice(1);
+                    if (installKey === "intdoor") sharedPackageData[backendCurrentStyle][tierName].installation.intDoor = val;
+                    else if (installKey === "extdoor") sharedPackageData[backendCurrentStyle][tierName].installation.extDoor = val;
+                    else if (installKey === "trimlf") sharedPackageData[backendCurrentStyle][tierName].installation.trimLF = val;
+                 }
+            }
+            backendCalculateAndDisplayEstimate();
+        });
+        rangeSlider.addEventListener('input', () => {
+            const val = parseFloat(rangeSlider.value);
+            numberInput.value = val.toFixed(decimals);
+            const tierName = backendTierMap[backendMasterTierSlider.value];
+             if (numberId.startsWith("backendInstall")) {
+                 const key = numberId.replace("backendInstall","").replace("Input","").toLowerCase();
+                 if(sharedPackageData[backendCurrentStyle]?.[tierName]?.installation) {
+                    const installKey = key.charAt(0).toLowerCase() + key.slice(1);
+                    if (installKey === "intdoor") sharedPackageData[backendCurrentStyle][tierName].installation.intDoor = val;
+                    else if (installKey === "extdoor") sharedPackageData[backendCurrentStyle][tierName].installation.extDoor = val;
+                    else if (installKey === "trimlf") sharedPackageData[backendCurrentStyle][tierName].installation.trimLF = val;
+                 }
+            }
+            backendCalculateAndDisplayEstimate();
+        });
+    }
+
+    function backendCalculateAndDisplayEstimate() {
+        const sqFt = parseFloat(document.getElementById('backendSqFtInput').value) || 0;
+        const numIntDoors = parseInt(document.getElementById('backendInteriorDoorsInput').value) || 0;
+        const numExtDoors = parseInt(document.getElementById('backendExteriorDoorsInput').value) || 0;
+        const numWindows = parseInt(document.getElementById('backendWindowsInput').value) || 0;
+        const mainLivingSqFt = parseFloat(document.getElementById('backendMainLivingSqFtInput').value) || (sqFt * 0.35);
+        const wasteFactor = (parseFloat(document.getElementById('backendWasteFactorInput').value) || 0) / 100;
+        const salesTaxRate = (parseFloat(document.getElementById('backendSalesTaxRateInput').value) || 0) / 100;
+
+        let materialSubtotal = 0;
+        const tierName = backendTierMap[backendMasterTierSlider.value];
+        const componentsObject = sharedPackageData[backendCurrentStyle]?.[tierName]?.components || {}; 
+        
+        for (const compId in componentsObject) {
+            if (Object.hasOwnProperty.call(componentsObject, compId)) {
+                const comp = componentsObject[compId];
+                const currentPrice = comp.price; // Price comes directly from (potentially modified) sharedPackageData
+                let quantity = 0;
+                switch (comp.type) {
+                    case 'interiorDoor': quantity = numIntDoors; break;
+                    case 'exteriorDoor': quantity = numExtDoors; break;
+                    case 'hardware': quantity = numIntDoors + numExtDoors; break;
+                }
+                if (quantity === 0 && comp.unit === 'LF') { 
+                    switch (comp.category) {
+                        case 'baseboard': quantity = sqFt * 1.0 * (1 + wasteFactor); break;
+                        case 'casing': quantity = ((numIntDoors * 17) + (numExtDoors * 20) + (numWindows * 17)) * (1 + wasteFactor); break;
+                        case 'crown':
+                            let crownIsApplicable = false;
+                            if (tierName === "Premium") crownIsApplicable = true;
+                            else if (tierName === "Select" && currentPrice > 0) crownIsApplicable = true; 
+                            if (crownIsApplicable) quantity = Math.max(0, (4 * Math.sqrt(mainLivingSqFt)) * 1.2) * (1 + wasteFactor);
+                            break;
+                        case 'generalTrim':
+                            if (comp.name.toLowerCase().includes("window stool")) quantity = numWindows * 4 * (1 + wasteFactor); 
+                            else quantity = sqFt * 0.05 * (1 + wasteFactor); 
+                            break;
+                    }
+                }
+                if (quantity > 0) materialSubtotal += currentPrice * quantity;
+            }
+        }
+
+        let totalEstimate = materialSubtotal;
+        if (backendIncludeInstallationCheckbox.checked) {
+            const installRates = sharedPackageData[backendCurrentStyle]?.[tierName]?.installation || {};
+            const installInt = installRates.intDoor || 0; // Use updated values from sharedPackageData
+            const installExt = installRates.extDoor || 0;
+            const installTrim = installRates.trimLF || 0;
+            
+            let totalTrimLFForInstall = 0; 
+            for (const compId in componentsObject) {
+                 if (Object.hasOwnProperty.call(componentsObject, compId)) {
+                    const comp = componentsObject[compId];
+                    if (comp.unit === 'LF') {
+                        let trimQuantity = 0;
+                        switch (comp.category) {
+                            case 'baseboard': trimQuantity = sqFt * 1.0 * (1 + wasteFactor); break;
+                            case 'casing': trimQuantity = ((numIntDoors * 17) + (numExtDoors * 20) + (numWindows * 17)) * (1 + wasteFactor); break;
+                            case 'crown': let crownIsApplicable = false; const currentPrice = comp.price; if (tierName === "Premium") crownIsApplicable = true; else if (tierName === "Select" && currentPrice > 0) crownIsApplicable = true; if (crownIsApplicable) trimQuantity = Math.max(0, (4 * Math.sqrt(mainLivingSqFt)) * 1.2) * (1 + wasteFactor); break;
+                            case 'generalTrim': if (comp.name.toLowerCase().includes("window stool")) { trimQuantity = numWindows * 4 * (1 + wasteFactor); } else { trimQuantity = sqFt * 0.05 * (1 + wasteFactor); } break;
+                        }
+                        totalTrimLFForInstall += trimQuantity;
+                    }
+                }
+            }
+            totalEstimate += (installInt * numIntDoors) + (installExt * numExtDoors) + (installTrim * totalTrimLFForInstall);
+            backendEstimateTitleEl.textContent = "Est. Package + Install Price:";
+        } else {
+            backendEstimateTitleEl.textContent = "Estimated Material Package Price:";
+        }
+        const taxAmount = totalEstimate * salesTaxRate;
+        totalEstimate += taxAmount;
+        backendEstimatePriceEl.textContent = `$${totalEstimate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+    
+    // --- FRONTEND IRP TOOL LOGIC ---
+    const irpProgressBar = document.getElementById('irpProgressBar');
+    const irpSteps = document.querySelectorAll('.irp-step');
+    const irpPrevBtn = document.getElementById('irpPrevBtn');
+    const irpNextBtn = document.getElementById('irpNextBtn');
+    const irpStyleSelector = document.getElementById('irpStyleSelector');
+    const irpTierSelector = document.getElementById('irpTierSelector');
+    const irpCustomizationOptionsDiv = document.getElementById('irpCustomizationOptions');
+    const irpContactName = document.getElementById('irpContactName');
+    const irpContactEmail = document.getElementById('irpContactEmail');
+    const irpContactPhone = document.getElementById('irpContactPhone');
+    const irpProjectZip = document.getElementById('irpProjectZip');
+    const irpUserRole = document.getElementById('irpUserRole');
+    const irpInteriorDoorsInput = document.getElementById('irpInteriorDoors');
+    const irpExteriorDoorsInput = document.getElementById('irpExteriorDoors');
+    const irpSqFtInput = document.getElementById('irpSqFt');
+    const irpWindowsInput = document.getElementById('irpWindows');
+    const irpMainLivingSqFtInput = document.getElementById('irpMainLivingSqFt');
+    const irpIncludeInstallationCheckbox = document.getElementById('irpIncludeInstallation');
+    const summaryPackageEl = document.getElementById('summaryPackage');
+    const summaryOptionsEl = document.getElementById('summaryOptions');
+    const summaryMaterialPriceEl = document.getElementById('summaryMaterialPrice');
+    const summaryInstallPEl = document.getElementById('summaryInstallP');
+    const summaryInstallPriceEl = document.getElementById('summaryInstallPrice');
+    const summarySalesTaxEl = document.getElementById('summarySalesTax');
+    const summaryTotalPriceEl = document.getElementById('summaryTotalPrice');
+    const irpFormResponseMessage = document.getElementById('irpFormResponseMessage');
+
+    let irpCurrentStep = 0;
+    const irpTotalSteps = irpSteps.length -1; 
+    let irpSelections = {
+        style: "Traditional", tier: "Essentials", hardwareFinish: 'satin_nickel', 
+        interiorDoors: 20, exteriorDoors: 3, sqFt: 2200, windows: 15, mainLivingSqFt: 800,
+        includeInstallation: false,
+        contactName: '', contactEmail: '', contactPhone: '', projectZip: '', userRole: 'builder'
+    };
+
+    function irpUpdateProgressBar() {
+        const progressPercent = (irpCurrentStep / (irpTotalSteps-1)) * 100; 
+        irpProgressBar.style.width = `${Math.min(progressPercent, 100)}%`;
+    }
+
+    function irpShowStep(stepIndex) {
+        irpSteps.forEach((step, index) => step.classList.toggle('active', index === stepIndex));
+        irpCurrentStep = stepIndex;
+        irpUpdateProgressBar();
+        irpUpdateNavigationButtons();
+    }
+
+    function irpUpdateNavigationButtons() {
+        if (irpCurrentStep === 0) { 
+            irpPrevBtn.style.display = 'none'; irpNextBtn.textContent = 'Start Your Estimate'; irpNextBtn.disabled = false;
+        } else if (irpCurrentStep > 0 && irpCurrentStep < irpTotalSteps -1) { 
+            irpPrevBtn.style.display = 'inline-block'; irpNextBtn.textContent = 'Next Step';
+            if (irpCurrentStep === 1 && !irpSelections.style) irpNextBtn.disabled = true;
+            else if (irpCurrentStep === 2 && !irpSelections.tier) irpNextBtn.disabled = true;
+            else irpNextBtn.disabled = false;
+        } else if (irpCurrentStep === irpTotalSteps -1) { 
+            irpPrevBtn.style.display = 'inline-block'; irpNextBtn.textContent = 'View My Estimate & Email Copy';
+            irpNextBtn.disabled = !irpValidateContactForm(); 
+        } else { 
+            irpPrevBtn.style.display = 'inline-block'; irpNextBtn.style.display = 'none'; 
+        }
+    }
+    
+    // Handle clicks on style images AND buttons for IRP
+    document.querySelectorAll('#irpStep1 .irp-style-visual-item, #irpStep1 .irp-option-card').forEach(element => {
+        element.addEventListener('click', () => {
+            const style = element.dataset.style;
+            irpSelections.style = style;
+            document.querySelectorAll('#irpStep1 .irp-style-visual-item, #irpStep1 .irp-option-card').forEach(el => {
+                el.classList.remove('selected');
+                if (el.dataset.style === style) el.classList.add('selected');
+            });
+            irpNextBtn.disabled = false;
+        });
+    });
+
+
+    irpTierSelector.addEventListener('click', (e) => {
+        const card = e.target.closest('.irp-option-card');
+        if (card) {
+            irpSelections.tier = card.dataset.tier;
+            document.querySelectorAll('#irpTierSelector .irp-option-card').forEach(c => c.classList.remove('selected'));
+            card.classList.add('selected');
+            irpNextBtn.disabled = false;
+            irpLoadCustomizationOptions();
+        }
+    });
+
+    function irpLoadCustomizationOptions() {
+        irpCustomizationOptionsDiv.innerHTML = ''; 
+        if (!irpSelections.style || !irpSelections.tier) return;
+        const currentSharedData = sharedPackageData[irpSelections.style]?.[irpSelections.tier];
+        if (!currentSharedData || !currentSharedData.options) return;
+
+        const availableFinishes = currentSharedData.options.hardwareFinish || ["satin_nickel", "matte_black"];
+        let hardwareHTML = `<div class="irp-input-group"><label>Hardware Finish:</label><div class="irp-options-grid swatches">`;
+        availableFinishes.forEach(finish => {
+            let colorCode = '#ccc'; 
+            if (finish === 'satin_nickel') colorCode = '#c0c0c0'; if (finish === 'matte_black') colorCode = '#333333';
+            if (finish === 'satin_brass') colorCode = '#b08d57'; if (finish === 'aged_bronze') colorCode = '#5a4d41';
+            if (finish === 'polished_chrome') colorCode = '#d0d0d0';
+            hardwareHTML += `<div class="irp-option-card ${irpSelections.hardwareFinish === finish ? 'selected' : ''}" data-option-key="hardwareFinish" data-option-value="${finish}"><div class="irp-swatch" style="background-color: ${colorCode};"></div><p>${finish.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</p></div>`;
+        });
+        hardwareHTML += `</div></div>`;
+        irpCustomizationOptionsDiv.innerHTML = hardwareHTML;
+        irpCustomizationOptionsDiv.querySelectorAll('.irp-option-card[data-option-key="hardwareFinish"]').forEach(card => {
+            card.addEventListener('click', (e) => {
+                const clickedCard = e.target.closest('.irp-option-card');
+                irpSelections.hardwareFinish = clickedCard.dataset.optionValue;
+                irpCustomizationOptionsDiv.querySelectorAll('.irp-option-card[data-option-key="hardwareFinish"]').forEach(c => c.classList.remove('selected'));
+                clickedCard.classList.add('selected');
+            });
+        });
+    }
+    
+    function irpSyncSelectionsWithInputs() {
+        irpInteriorDoorsInput.value = irpSelections.interiorDoors;
+        irpExteriorDoorsInput.value = irpSelections.exteriorDoors;
+        irpSqFtInput.value = irpSelections.sqFt;
+        irpWindowsInput.value = irpSelections.windows;
+        irpMainLivingSqFtInput.value = irpSelections.mainLivingSqFt;
+        irpIncludeInstallationCheckbox.checked = irpSelections.includeInstallation;
+    }
+    
+    [irpInteriorDoorsInput, irpExteriorDoorsInput, irpSqFtInput, irpWindowsInput, irpMainLivingSqFtInput].forEach(input => {
+        input.addEventListener('input', (e) => { // Changed to 'input' for live updates
+            const key = e.target.name || e.target.id.replace('irp','').charAt(0).toLowerCase() + e.target.id.replace('irp','').slice(1);
+            if (irpSelections.hasOwnProperty(key)) { // Ensure key exists before assigning
+                 irpSelections[key] = e.target.type === 'number' ? parseFloat(e.target.value) : e.target.value;
+            } else {
+                console.warn("IRP Selections missing key for input:", e.target.id, "Generated key:", key);
+            }
+        });
+    });
+    irpIncludeInstallationCheckbox.addEventListener('change', (e) => irpSelections.includeInstallation = e.target.checked);
+
+    function irpValidateContactForm() {
+        return irpContactName.value.trim() !== '' && irpContactEmail.value.trim() !== '' && 
+               /\S+@\S+\.\S+/.test(irpContactEmail.value) && 
+               irpProjectZip.value.trim().length === 5 && !isNaN(irpProjectZip.value);
+    }
+    [irpContactName, irpContactEmail, irpProjectZip].forEach(input => input.addEventListener('input', irpUpdateNavigationButtons));
+
+    irpNextBtn.addEventListener('click', () => {
+        if (irpCurrentStep < irpTotalSteps -1) { 
+            irpShowStep(irpCurrentStep + 1);
+        } else if (irpCurrentStep === irpTotalSteps - 1) { 
+            if (irpValidateContactForm()) {
+                irpSelections.contactName = irpContactName.value; irpSelections.contactEmail = irpContactEmail.value;
+                irpSelections.contactPhone = irpContactPhone.value; irpSelections.projectZip = irpProjectZip.value;
+                irpSelections.userRole = irpUserRole.value;
+                irpCalculateAndDisplayFinalEstimate();
+                irpShowStep(irpCurrentStep + 1); 
+                irpSubmitFormData(); 
+            } else { alert("Please fill in all required fields correctly (Name, Email, ZIP)."); }
+        }
+    });
+    irpPrevBtn.addEventListener('click', () => { if (irpCurrentStep > 0) irpShowStep(irpCurrentStep - 1); });
+
+    function irpCalculateAndDisplayFinalEstimate() {
+        if (!irpSelections.style || !irpSelections.tier) { summaryTotalPriceEl.textContent = "$ --.--"; return; }
+        
+        const packageInfo = sharedPackageData[irpSelections.style]?.[irpSelections.tier];
+        if (!packageInfo) { summaryTotalPriceEl.textContent = "$ Error"; return; }
+
+        const components = packageInfo.components; 
+        const numIntDoors = parseInt(irpSelections.interiorDoors) || 0;
+        const numExtDoors = parseInt(irpSelections.exteriorDoors) || 0;
+        const sqFt = parseFloat(irpSelections.sqFt) || 0;
+        const numWindows = parseInt(irpSelections.windows) || 0;
+        const mainLivingSqFt = parseFloat(irpSelections.mainLivingSqFt) || (sqFt * 0.35);
+        const includeInstall = irpSelections.includeInstallation;
+        const NWA_SALES_TAX_RATE = 0.0975; 
+        const WASTE_FACTOR = 0.10; 
+
+        let materialSubtotal = 0;
+        materialSubtotal += (components.int_door_trad_ess?.price || components.int_door_mod_ess?.price || components.int_door_shake_ess?.price || 0) * numIntDoors; // Example, needs to be dynamic based on actual component ID in package
+        materialSubtotal += (components.ext_door_trad_ess?.price || components.ext_door_mod_ess?.price || components.ext_door_shake_ess?.price || 0) * numExtDoors;
+        
+        let totalBaseLF = sqFt * 1.0 * (1 + WASTE_FACTOR);
+        let totalCasingLF = ((numIntDoors * 17) + (numExtDoors * 20) + (numWindows * 17)) * (1 + WASTE_FACTOR);
+        materialSubtotal += (components.base_trad_ess?.price || components.base_mod_ess?.price || components.base_shake_ess?.price || 0) * totalBaseLF;
+        materialSubtotal += (components.case_trad_ess?.price || components.case_mod_ess?.price || components.case_shake_ess?.price || 0) * totalCasingLF;
+
+        let totalCrownLF = 0;
+        const crownPrice = components.crown_trad_sel?.price || components.crown_mod_sel?.price || components.crown_shake_sel?.price || 0; // Example
+        if (crownPrice > 0 && (irpSelections.tier === "Premium" || (irpSelections.tier === "Select" && crownPrice > 0))) {
+            totalCrownLF = Math.max(0, (4 * Math.sqrt(mainLivingSqFt)) * 1.2) * (1 + WASTE_FACTOR);
+            materialSubtotal += crownPrice * totalCrownLF;
+        }
+        materialSubtotal += (components.hardware_trad_ess?.price || components.hardware_mod_ess?.price || components.hardware_shake_ess?.price || 0) * (numIntDoors + numExtDoors);
+            
+        let totalEstimate = materialSubtotal;
+        let installCost = 0;
+        if (includeInstall) {
+            const installRates = packageInfo.installation;
+            installCost += (installRates.intDoor || 0) * numIntDoors;
+            installCost += (installRates.extDoor || 0) * numExtDoors;
+            installCost += (installRates.trimLF || 0) * (totalBaseLF + totalCasingLF + totalCrownLF);
+            totalEstimate += installCost;
+        }
+        const salesTaxAmount = totalEstimate * NWA_SALES_TAX_RATE;
+        totalEstimate += salesTaxAmount;
+
+        summaryPackageEl.textContent = `${irpSelections.style} - ${irpSelections.tier}`;
+        summaryOptionsEl.textContent = `Hardware: ${irpSelections.hardwareFinish.replace("_"," ").replace(/\b\w/g, l => l.toUpperCase())}`;
+        summaryMaterialPriceEl.textContent = `$${materialSubtotal.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        summaryInstallPEl.style.display = includeInstall ? 'flex' : 'none';
+        summaryInstallPriceEl.textContent = `$${installCost.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        summarySalesTaxEl.textContent = `$${salesTaxAmount.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        summaryTotalPriceEl.textContent = `$${totalEstimate.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function irpSubmitFormData() { 
+        irpFormResponseMessage.textContent = ''; irpFormResponseMessage.className = '';
+        const formDataToSubmit = { name: irpSelections.contactName, email: irpSelections.contactEmail, phone: irpSelections.contactPhone, zip: irpSelections.projectZip, role: irpSelections.userRole, packageStyle: irpSelections.style, packageTier: irpSelections.tier, hardwareFinish: irpSelections.hardwareFinish, numInteriorDoors: irpSelections.interiorDoors, numExteriorDoors: irpSelections.exteriorDoors, sqFt: irpSelections.sqFt, includeInstallation: irpSelections.includeInstallation, windows: irpSelections.windows, mainLivingSqFt: irpSelections.mainLivingSqFt };
+        console.log("Submitting Frontend Form Data (simulated):", formDataToSubmit);
+        setTimeout(() => { irpFormResponseMessage.textContent = "Thank you! Your estimate summary has been sent to " + irpSelections.contactEmail + ". We'll be in touch soon!"; irpFormResponseMessage.classList.add('success'); irpPrevBtn.style.display = 'none'; }, 1000);
+    }
+    
+    // Test Data Buttons for Frontend
+    document.querySelectorAll('.irp-btn-test-data[data-preset]').forEach(button => {
+        button.addEventListener('click', function() {
+            const preset = this.dataset.preset;
+            if (preset === 'small') { irpSelections.sqFt = 1500; irpSelections.interiorDoors = 14; irpSelections.exteriorDoors = 2; irpSelections.windows = 10; irpSelections.mainLivingSqFt = 600;}
+            else if (preset === 'medium') { irpSelections.sqFt = 2500; irpSelections.interiorDoors = 22; irpSelections.exteriorDoors = 3; irpSelections.windows = 18; irpSelections.mainLivingSqFt = 1000;}
+            else if (preset === 'large') { irpSelections.sqFt = 4000; irpSelections.interiorDoors = 32; irpSelections.exteriorDoors = 4; irpSelections.windows = 28; irpSelections.mainLivingSqFt = 1500;}
+            irpSyncSelectionsWithInputs(); 
+        });
+    });
+    document.getElementById('fillTestContactBtn')?.addEventListener('click', function() {
+        irpContactName.value = "Test Builder"; irpContactEmail.value = "test@builder.com";
+        irpContactPhone.value = "555-123-4567"; irpProjectZip.value = "72701";
+        irpUserRole.value = "builder";
+        irpUpdateNavigationButtons(); 
+    });
+
+    // --- INITIALIZATION FOR BOTH TOOLS ---
+    function initializeBothTools() {
+        // Backend Tool Init
+        backendPopulateGranularControls();
+        backendUpdateInstallationDefaults();
+        const backendSpecInputIds = ['SqFt', 'InteriorDoors', 'ExteriorDoors', 'Windows', 'MainLivingSqFt', 'WasteFactor', 'SalesTaxRate'];
+        backendSpecInputIds.forEach(idSuffix => backendSetupBidirectionalSync(`backend${idSuffix}Input`, `backend${idSuffix}Slider`));
+        const backendInstallInputIds = ['InstallIntDoor', 'InstallExtDoor', 'InstallTrimLF'];
+        backendInstallInputIds.forEach(idSuffix => backendSetupBidirectionalSync(`backend${idSuffix}Input`, `backend${idSuffix}Slider`));
+        
+        backendStyleSelector.addEventListener('click', backendHandleStyleChange);
+        backendMasterTierSlider.addEventListener('input', backendHandleMasterTierChange);
+        backendIncludeInstallationCheckbox.addEventListener('change', () => {
+            backendInstallationCostsInputsDiv.style.display = backendIncludeInstallationCheckbox.checked ? 'block' : 'none';
+            backendCalculateAndDisplayEstimate();
+        });
+
+        // Frontend Tool Init
+        irpSyncSelectionsWithInputs(); 
+        irpShowStep(0); 
+        irpLoadCustomizationOptions(); 
+    }
+
+    initializeBothTools();
+
+});
+</script>
+</body>
+</html>
