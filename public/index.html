@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Integrity QA Dashboard</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #f5f7fb;
+        color: #1f2a44;
+        margin: 0;
+        padding: 24px;
+        line-height: 1.5;
+      }
+
+      h1 {
+        text-align: center;
+        margin-bottom: 24px;
+      }
+
+      section {
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 24px;
+        box-shadow: 0 12px 24px rgba(31, 42, 68, 0.08);
+      }
+
+      label {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-bottom: 12px;
+        font-weight: 600;
+        color: #24304f;
+      }
+
+      input,
+      select,
+      button {
+        padding: 10px 12px;
+        border: 1px solid #ccd6e2;
+        border-radius: 6px;
+        font-size: 15px;
+      }
+
+      input:focus,
+      select:focus {
+        border-color: #356bfa;
+        outline: none;
+        box-shadow: 0 0 0 2px rgba(53, 107, 250, 0.15);
+      }
+
+      button {
+        background: linear-gradient(135deg, #356bfa, #4c8dff);
+        color: #ffffff;
+        cursor: pointer;
+        font-weight: 600;
+        border: none;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+      }
+
+      button:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 8px 16px rgba(53, 107, 250, 0.25);
+      }
+
+      button:disabled {
+        background: #c6cfdd;
+        cursor: not-allowed;
+        box-shadow: none;
+      }
+
+      .wizard-steps {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+
+      .wizard-steps span {
+        flex: 1;
+        text-align: center;
+        padding: 8px 0;
+        border-radius: 999px;
+        background: #e7ecf7;
+        font-size: 14px;
+        font-weight: 600;
+        color: #546489;
+      }
+
+      .wizard-steps span.active {
+        background: linear-gradient(135deg, #356bfa, #4c8dff);
+        color: #ffffff;
+      }
+
+      .wizard-controls {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 12px;
+        gap: 12px;
+      }
+
+      .grid-two {
+        display: grid;
+        gap: 16px;
+      }
+
+      @media (min-width: 768px) {
+        .grid-two {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      .status-banner {
+        padding: 12px;
+        border-radius: 8px;
+        background: #f0f6ff;
+        color: #1c3558;
+        font-size: 14px;
+        margin-bottom: 16px;
+      }
+
+      .status-banner.error {
+        background: #ffe6e6;
+        color: #8f1d1d;
+      }
+
+      .component-list {
+        max-height: 260px;
+        overflow-y: auto;
+        padding-right: 8px;
+        border: 1px solid #e4eaf5;
+        border-radius: 8px;
+      }
+
+      .component-list li {
+        list-style: none;
+        padding: 8px 12px;
+        border-bottom: 1px solid #eef1f7;
+      }
+
+      .component-list li:last-child {
+        border-bottom: none;
+      }
+
+      .upload-area {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: stretch;
+      }
+
+      .blueprint-feedback {
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Integrity QA Control Center</h1>
+
+    <section id="wizard" aria-labelledby="wizard-heading">
+      <h2 id="wizard-heading">Quoting wizard</h2>
+      <div class="wizard-steps">
+        <span data-step-indicator="0" class="active">Style</span>
+        <span data-step-indicator="1">Project</span>
+        <span data-step-indicator="2">Review</span>
+      </div>
+
+      <div id="wizard-status" class="status-banner" hidden></div>
+
+      <form id="wizard-form">
+        <div data-wizard-step="0" class="grid-two">
+          <label>
+            Style
+            <select id="wizard-style" data-testid="wizard-style"></select>
+          </label>
+          <label>
+            Tier
+            <select id="wizard-tier" data-testid="wizard-tier"></select>
+          </label>
+        </div>
+
+        <div data-wizard-step="1" class="grid-two" hidden>
+          <label>
+            Interior doors
+            <input id="wizard-interiorDoors" type="number" min="0" value="20" />
+          </label>
+          <label>
+            Exterior doors
+            <input id="wizard-exteriorDoors" type="number" min="0" value="3" />
+          </label>
+          <label>
+            Windows
+            <input id="wizard-windows" type="number" min="0" value="15" />
+          </label>
+          <label>
+            Heated square footage
+            <input id="wizard-sqFt" type="number" min="500" value="2200" />
+          </label>
+        </div>
+
+        <div data-wizard-step="2" hidden>
+          <label style="flex-direction: row; align-items: center; gap: 8px;">
+            <input id="wizard-installation" type="checkbox" /> Include installation pricing
+          </label>
+          <label>
+            Sales tax (decimal)
+            <input id="wizard-tax" type="number" min="0" step="0.0001" value="0.0975" />
+          </label>
+          <button type="button" id="wizard-submit" data-testid="wizard-submit">
+            Calculate estimate
+          </button>
+          <article id="wizard-result" data-testid="wizard-result" hidden>
+            <p>Material: <strong data-result="material">$0.00</strong></p>
+            <p>Installation: <strong data-result="installation">$0.00</strong></p>
+            <p>Tax: <strong data-result="tax">$0.00</strong></p>
+            <p>Total: <strong data-result="total">$0.00</strong></p>
+          </article>
+        </div>
+      </form>
+
+      <div class="wizard-controls">
+        <button type="button" id="wizard-prev" disabled data-testid="wizard-prev">Previous</button>
+        <button type="button" id="wizard-next" data-testid="wizard-next">Next</button>
+      </div>
+    </section>
+
+    <section id="configurator" aria-labelledby="configurator-heading">
+      <h2 id="configurator-heading">Pricing configurator</h2>
+      <div class="status-banner" id="configurator-status" hidden></div>
+
+      <div class="grid-two">
+        <label>
+          Style
+          <select id="config-style" data-testid="config-style"></select>
+        </label>
+        <label>
+          Tier
+          <select id="config-tier" data-testid="config-tier"></select>
+        </label>
+      </div>
+
+      <section>
+        <h3>Component prices</h3>
+        <ul class="component-list" id="config-components" data-testid="config-components"></ul>
+      </section>
+
+      <section>
+        <h3>Installation rates</h3>
+        <div class="grid-two">
+          <label>
+            Interior door
+            <input id="install-intDoor" type="number" min="0" step="1" />
+          </label>
+          <label>
+            Exterior door
+            <input id="install-extDoor" type="number" min="0" step="1" />
+          </label>
+          <label>
+            Trim per LF
+            <input id="install-trimLF" type="number" min="0" step="0.01" />
+          </label>
+        </div>
+      </section>
+
+      <article class="status-banner" id="config-preview" data-testid="config-preview">
+        <p>
+          Material: <strong data-preview="material">$0.00</strong><br />
+          Installation: <strong data-preview="installation">$0.00</strong><br />
+          Total: <strong data-preview="total">$0.00</strong>
+        </p>
+      </article>
+    </section>
+
+    <section id="blueprint" aria-labelledby="blueprint-heading">
+      <h2 id="blueprint-heading">Blueprint upload</h2>
+      <div class="status-banner" id="blueprint-status" hidden></div>
+      <form id="blueprint-form" class="upload-area">
+        <input id="blueprint-file" type="file" accept="image/*,.pdf" data-testid="blueprint-input" />
+        <button type="submit" data-testid="blueprint-submit">Upload blueprint</button>
+      </form>
+      <p class="blueprint-feedback" id="blueprint-feedback"></p>
+    </section>
+
+    <script type="module">
+      const wizardState = {
+        step: 0,
+        catalog: {},
+        selection: {
+          style: "Traditional",
+          tier: "Essentials",
+          interiorDoors: 20,
+          exteriorDoors: 3,
+          windows: 15,
+          sqFt: 2200,
+          includeInstallation: false,
+          salesTaxRate: 0.0975,
+        },
+      };
+
+      const el = (selector) => document.querySelector(selector);
+      const all = (selector) => Array.from(document.querySelectorAll(selector));
+
+      const wizardForm = el("#wizard-form");
+      const wizardStatus = el("#wizard-status");
+      const wizardResult = el("#wizard-result");
+      const wizardPrev = el("#wizard-prev");
+      const wizardNext = el("#wizard-next");
+      const wizardSubmit = el("#wizard-submit");
+
+      const configStatus = el("#configurator-status");
+      const configComponents = el("#config-components");
+      const configPreview = el("#config-preview");
+
+      const blueprintStatus = el("#blueprint-status");
+      const blueprintFeedback = el("#blueprint-feedback");
+      const blueprintForm = el("#blueprint-form");
+
+      const formatCurrency = (value) =>
+        `$${Number(value).toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`;
+
+      const setStatus = (node, message, isError = false) => {
+        if (!message) {
+          node.hidden = true;
+          node.textContent = "";
+          node.classList.remove("error");
+          return;
+        }
+        node.hidden = false;
+        node.textContent = message;
+        node.classList.toggle("error", isError);
+      };
+
+      const syncWizardSelections = () => {
+        const { selection } = wizardState;
+        el("#wizard-style").value = selection.style;
+        el("#wizard-tier").innerHTML = Object.keys(wizardState.catalog[selection.style] || {})
+          .map((tier) => `<option value="${tier}">${tier}</option>`)
+          .join("");
+        el("#wizard-tier").value = selection.tier;
+        el("#wizard-interiorDoors").value = selection.interiorDoors;
+        el("#wizard-exteriorDoors").value = selection.exteriorDoors;
+        el("#wizard-windows").value = selection.windows;
+        el("#wizard-sqFt").value = selection.sqFt;
+        el("#wizard-installation").checked = Boolean(selection.includeInstallation);
+        el("#wizard-tax").value = selection.salesTaxRate;
+      };
+
+      const updateStepVisibility = () => {
+        all("[data-step-indicator]").forEach((node) => {
+          node.classList.toggle("active", Number(node.dataset.stepIndicator) === wizardState.step);
+        });
+        all("[data-wizard-step]").forEach((node) => {
+          node.hidden = Number(node.dataset.wizardStep) !== wizardState.step;
+        });
+        wizardPrev.disabled = wizardState.step === 0;
+        wizardNext.disabled = wizardState.step === 2;
+      };
+
+      const fetchCatalog = async () => {
+        const response = await fetch("/api/catalog");
+        if (!response.ok) throw new Error("Unable to load catalog");
+        const { catalog } = await response.json();
+        wizardState.catalog = catalog;
+
+        const styleSelect = el("#wizard-style");
+        const configStyle = el("#config-style");
+        styleSelect.innerHTML = Object.keys(catalog)
+          .map((style) => `<option value="${style}">${style}</option>`)
+          .join("");
+        configStyle.innerHTML = styleSelect.innerHTML;
+        wizardState.selection.style = styleSelect.value;
+
+        syncWizardSelections();
+        populateConfigurator();
+        refreshPreview();
+      };
+
+      const collectWizardData = () => ({
+        style: el("#wizard-style").value,
+        tier: el("#wizard-tier").value,
+        interiorDoors: Number(el("#wizard-interiorDoors").value),
+        exteriorDoors: Number(el("#wizard-exteriorDoors").value),
+        windows: Number(el("#wizard-windows").value),
+        sqFt: Number(el("#wizard-sqFt").value),
+        includeInstallation: el("#wizard-installation").checked,
+        salesTaxRate: Number(el("#wizard-tax").value),
+      });
+
+      const populateConfigurator = () => {
+        const style = el("#config-style").value || wizardState.selection.style;
+        const tiers = Object.keys(wizardState.catalog[style] || {});
+        const tierSelect = el("#config-tier");
+        tierSelect.innerHTML = tiers.map((tier) => `<option value="${tier}">${tier}</option>`).join("");
+        tierSelect.value = tierSelect.value || tiers[0];
+
+        const tierData = wizardState.catalog[style]?.[tierSelect.value] || { components: {}, installation: {} };
+        configComponents.innerHTML = Object.entries(tierData.components)
+          .map(
+            ([id, component]) => `
+              <li>
+                <label>
+                  ${component.name}
+                  <input type="number" step="0.01" min="0" value="${component.price}" data-component-id="${id}" />
+                </label>
+              </li>
+            `,
+          )
+          .join("");
+
+        el("#install-intDoor").value = tierData.installation?.intDoor ?? 0;
+        el("#install-extDoor").value = tierData.installation?.extDoor ?? 0;
+        el("#install-trimLF").value = tierData.installation?.trimLF ?? 0;
+      };
+
+      const refreshPreview = async () => {
+        const style = el("#config-style").value;
+        const tier = el("#config-tier").value;
+        const payload = {
+          style,
+          tier,
+          interiorDoors: 18,
+          exteriorDoors: 3,
+          windows: 14,
+          sqFt: 2400,
+          includeInstallation: true,
+          salesTaxRate: 0.0975,
+        };
+        const response = await fetch("/api/estimate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!response.ok) {
+          setStatus(configStatus, "Unable to refresh preview", true);
+          return;
+        }
+        const { estimate } = await response.json();
+        configPreview.querySelector('[data-preview="material"]').textContent = formatCurrency(estimate.materialSubtotal);
+        configPreview.querySelector('[data-preview="installation"]').textContent = formatCurrency(estimate.installationSubtotal);
+        configPreview.querySelector('[data-preview="total"]').textContent = formatCurrency(estimate.total);
+        setStatus(configStatus, "Preview updated");
+        setTimeout(() => setStatus(configStatus, ""), 1500);
+      };
+
+      wizardPrev.addEventListener("click", () => {
+        wizardState.step = Math.max(0, wizardState.step - 1);
+        updateStepVisibility();
+      });
+
+      wizardNext.addEventListener("click", () => {
+        wizardState.step = Math.min(2, wizardState.step + 1);
+        updateStepVisibility();
+      });
+
+      wizardSubmit.addEventListener("click", async () => {
+        try {
+          setStatus(wizardStatus, "Calculating estimate...");
+          const payload = collectWizardData();
+          const response = await fetch("/api/estimate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          if (!response.ok) throw new Error("Unable to calculate estimate");
+          const { estimate } = await response.json();
+          wizardResult.querySelector('[data-result="material"]').textContent = formatCurrency(estimate.materialSubtotal);
+          wizardResult.querySelector('[data-result="installation"]').textContent = formatCurrency(estimate.installationSubtotal);
+          wizardResult.querySelector('[data-result="tax"]').textContent = formatCurrency(estimate.salesTax);
+          wizardResult.querySelector('[data-result="total"]').textContent = formatCurrency(estimate.total);
+          wizardResult.hidden = false;
+          setStatus(wizardStatus, "Estimate ready");
+          setTimeout(() => setStatus(wizardStatus, ""), 1800);
+        } catch (error) {
+          setStatus(wizardStatus, error.message || "Failed to calculate", true);
+        }
+      });
+
+      wizardForm.addEventListener("change", (event) => {
+        if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)) {
+          return;
+        }
+        const fieldMap = {
+          "wizard-style": (value) => {
+            wizardState.selection.style = value;
+            wizardState.selection.tier = Object.keys(wizardState.catalog[value])[0];
+            syncWizardSelections();
+          },
+          "wizard-tier": (value) => {
+            wizardState.selection.tier = value;
+          },
+          "wizard-interiorDoors": (value) => {
+            wizardState.selection.interiorDoors = Number(value);
+          },
+          "wizard-exteriorDoors": (value) => {
+            wizardState.selection.exteriorDoors = Number(value);
+          },
+          "wizard-windows": (value) => {
+            wizardState.selection.windows = Number(value);
+          },
+          "wizard-sqFt": (value) => {
+            wizardState.selection.sqFt = Number(value);
+          },
+          "wizard-installation": (value, node) => {
+            wizardState.selection.includeInstallation = node.checked;
+          },
+          "wizard-tax": (value) => {
+            wizardState.selection.salesTaxRate = Number(value);
+          },
+        };
+
+        const handler = fieldMap[event.target.id];
+        if (handler) handler(event.target.value, event.target);
+      });
+
+      document.addEventListener("change", async (event) => {
+        if (event.target?.matches?.("#config-style")) {
+          populateConfigurator();
+          await refreshPreview();
+        }
+        if (event.target?.matches?.("#config-tier")) {
+          populateConfigurator();
+          await refreshPreview();
+        }
+        if (event.target?.matches?.("#config-components input")) {
+          const input = event.target;
+          const payload = {
+            style: el("#config-style").value,
+            tier: el("#config-tier").value,
+            componentId: input.dataset.componentId,
+            price: Number(input.value),
+          };
+          await fetch("/api/configuration/component", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          await refreshPreview();
+        }
+        if (event.target?.matches?.("#install-intDoor, #install-extDoor, #install-trimLF")) {
+          const rateKey = event.target.id.replace("install-", "");
+          const payload = {
+            style: el("#config-style").value,
+            tier: el("#config-tier").value,
+            rateKey,
+            value: Number(event.target.value),
+          };
+          await fetch("/api/configuration/installation", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          await refreshPreview();
+        }
+      });
+
+      blueprintForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        setStatus(blueprintStatus, "Uploading blueprint...");
+        const fileInput = el("#blueprint-file");
+        const file = fileInput.files?.[0];
+        if (!file) {
+          setStatus(blueprintStatus, "Please select a file", true);
+          return;
+        }
+        const data = new FormData();
+        data.append("blueprint", file);
+        try {
+          const response = await fetch("/api/blueprints", { method: "POST", body: data });
+          if (!response.ok) throw new Error("Upload failed");
+          const result = await response.json();
+          blueprintFeedback.textContent = `Uploaded ${result.originalName} (${Math.round(result.size / 1024)} KB)`;
+          setStatus(blueprintStatus, "Blueprint uploaded successfully");
+          blueprintForm.reset();
+          setTimeout(() => setStatus(blueprintStatus, ""), 1800);
+        } catch (error) {
+          setStatus(blueprintStatus, error.message || "Upload failed", true);
+        }
+      });
+
+      fetchCatalog().catch((error) => {
+        setStatus(wizardStatus, error.message || "Failed to load catalog", true);
+      });
+      updateStepVisibility();
+    </script>
+  </body>
+</html>

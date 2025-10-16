@@ -1,0 +1,17 @@
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    environment: "jsdom",
+    setupFiles: "./tests/setupTests.ts",
+    globals: true,
+    coverage: {
+      provider: "c8",
+      reporter: ["text", "json", "html"],
+    },
+  },
+  esbuild: {
+    jsx: "automatic",
+    jsxDev: true,
+  },
+});
