@@ -167,6 +167,32 @@
         }
         .irp-test-data-buttons button:hover { background-color: #d0d8dc; }
 
+        /* Competitor comparison & monitoring */
+        .competitor-compare { background:#fff; border:1px solid var(--color-border); border-radius:8px; padding:12px; margin-top:12px; }
+        .competitor-compare h4 { font-size:1rem; margin-bottom:8px; color: var(--color-primary); }
+        .comp-table { width:100%; border-collapse: collapse; }
+        .comp-table th, .comp-table td { font-size:0.85rem; padding:6px 8px; border-bottom:1px dashed #e0e6e9; text-align:left; }
+        .comp-table th { color: var(--color-text-muted); font-weight:600; }
+        .comp-badge { padding:2px 8px; border-radius: 12px; font-size:0.75rem; display:inline-block; }
+        .badge-ok { background:#e6f8ec; color:#1e7e34; border:1px solid #b7e4c7; }
+        .badge-warn { background:#fff3cd; color:#856404; border:1px solid #ffe08a; }
+        .badge-error { background:#f8d7da; color:#721c24; border:1px solid #f5c6cb; }
+        .comp-delta-pos { color:#c0392b; font-weight:600; }
+        .comp-delta-neg { color:#27ae60; font-weight:600; }
+        .comp-updated { font-size:0.75rem; color: var(--color-text-muted); margin-top:8px; display:flex; justify-content:space-between; align-items:center; }
+        .comp-refresh-btn { background-color:#f0f4f8; border:1px solid #c5ced4; padding:6px 10px; border-radius:14px; font-size:0.8rem; cursor:pointer; }
+        .comp-refresh-btn:hover { background-color:#e6eef4; }
+
+        .monitoring-container { padding: 15px; }
+        .monitor-card { background:#fff; border:1px solid var(--color-border); border-radius:8px; padding:12px; margin-bottom:12px; box-shadow: var(--shadow-soft); }
+        .monitor-card h3 { font-size:1rem; margin-bottom:8px; color:var(--color-primary); }
+        .monitor-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap:12px; }
+        .monitor-item { background:#f8f9fa; border:1px dashed #d6dee5; border-radius:6px; padding:10px; }
+        .monitor-item strong { display:block; font-size:0.8rem; color: var(--color-text-muted); }
+        .monitor-item span { font-size:0.9rem; }
+        .test-results { max-height:200px; overflow:auto; font-family: monospace; font-size:0.85rem; background:#0f172a; color:#e2e8f0; padding:10px; border-radius:6px; }
+        .test-results .pass { color:#22c55e; }
+        .test-results .fail { color:#ef4444; }
 
         @media (max-width: 1200px) { 
             .configurator-container { flex-direction: column; }
@@ -903,4 +929,5 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 </body>
+<script src="./competitor.js"></script>
 </html>
