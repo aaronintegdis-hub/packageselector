@@ -167,6 +167,11 @@
         }
         .irp-test-data-buttons button:hover { background-color: #d0d8dc; }
 
+        /* WooCommerce integration styles */
+        .woo-status { margin-top: 10px; padding: 8px; border-radius: 6px; border: 1px solid var(--color-border); background: #f8f9fa; font-size: 0.85rem; }
+        .woo-status.success { background-color: #d4edda; color: #155724; border-color: #c3e6cb; }
+        .woo-status.error { background-color: #f8d7da; color: #721c24; border-color: #f5c6cb; }
+        .woo-push-section { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--color-border); }
 
         @media (max-width: 1200px) { 
             .configurator-container { flex-direction: column; }
@@ -313,6 +318,15 @@
                     </div>
                     <p class="irp-disclaimer">This is a preliminary estimate. Actual pricing requires a detailed project take-off. Prices subject to change.</p>
                     <div id="irpFormResponseMessage"></div>
+                    <div class="woo-push-section">
+                        <h4>Push to WooCommerce (internal)</h4>
+                        <p class="irp-step-instruction">Create a draft order in your WooCommerce store from this estimate.</p>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+                            <button type="button" class="irp-btn irp-btn-primary" id="wooPushBtn">Push to WooCommerce</button>
+                            <button type="button" class="irp-btn irp-btn-secondary" id="wooViewOrderBtn" style="display:none;">Open Order</button>
+                        </div>
+                        <div id="wooStatusMessage" class="woo-status"></div>
+                    </div>
                 </div>
                 <div class="irp-navigation">
                     <button type="button" class="irp-btn irp-btn-secondary" id="irpPrevBtn" style="display: none;">Previous</button>
@@ -349,6 +363,22 @@
                     <div class="spec-item"><label for="backendInstallTrimLFInput">Trim ($/LF):</label><div class="spec-input-group"><input type="number" id="backendInstallTrimLFInput" value="2.50" min="0" step="0.01"><input type="range" id="backendInstallTrimLFSlider" value="2.50" min="1.00" max="10.00" step="0.01"></div></div>
                 </div></div>
                 <div class="estimate-display"><h3 id="backendEstimateTitle">Estimated Material Package Price:</h3><div class="estimate-price" id="backendEstimatePrice">$0.00</div></div>
+
+                <div class="control-group">
+                    <h3>WooCommerce Integration</h3>
+                    <div class="spec-item"><label for="wooStoreUrlInput">Store URL:</label><div class="spec-input-group"><input type="text" id="wooStoreUrlInput" placeholder="https://yourstore.com"></div></div>
+                    <div class="spec-item"><label for="wooConsumerKeyInput">Consumer Key:</label><div class="spec-input-group"><input type="text" id="wooConsumerKeyInput"></div></div>
+                    <div class="spec-item"><label for="wooConsumerSecretInput">Consumer Secret:</label><div class="spec-input-group"><input type="text" id="wooConsumerSecretInput"></div></div>
+                    <div class="installation-toggle-group"><span class="toggle-label">Use Mock Mode</span><label class="toggle-switch"><input type="checkbox" id="wooUseMockCheckbox"><span class="slider"></span></label></div>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
+                        <button type="button" class="irp-btn irp-btn-secondary" id="wooSaveSettingsBtn">Save Settings</button>
+                        <button type="button" class="irp-btn irp-btn-primary" id="wooTestConnectionBtn">Test Connection</button>
+                        <button type="button" class="irp-btn irp-btn-secondary" id="wooSyncCatalogBtn">Sync Catalog Now</button>
+                        <button type="button" class="irp-btn" id="wooRunTestsBtn">Run WooCommerce Tests</button>
+                    </div>
+                    <div id="wooLastSyncInfo" style="margin-top:8px; font-size:0.85rem; color: var(--color-text-muted);"></div>
+                    <div id="wooAdminStatus" class="woo-status"></div>
+                </div>
             </div>
         </div>
     </div>
@@ -633,9 +663,263 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         const taxAmount = totalEstimate * salesTaxRate;
         totalEstimate += taxAmount;
-        backendEstimatePriceEl.textContent = `$${totalEstimate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        backendEstimatePriceEl.textContent = `${totalEstimate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     }
     
+    // --- WooCommerce Integration Service ---
+    const WooCommerceService = (function() {
+        let config = {
+            storeUrl: '',
+            consumerKey: '',
+            consumerSecret: '',
+            useMock: true,
+            lastSync: null,
+            productIndex: {}
+        };
+
+        function safeParse(json, fallback) {
+            try { return JSON.parse(json); } catch(e) { return fallback; }
+        }
+
+        function loadConfig() {
+            const saved = safeParse(localStorage.getItem('wooConfig') || '{}', {});
+            config = Object.assign({}, config, saved);
+            return config;
+        }
+        function saveConfig() {
+            localStorage.setItem('wooConfig', JSON.stringify(config));
+        }
+        function setConfig(partial) {
+            Object.assign(config, partial || {});
+            saveConfig();
+        }
+        function getConfig() { return config; }
+        function isConfigured() {
+            return !!config.storeUrl && (config.useMock || (!!config.consumerKey && !!config.consumerSecret));
+        }
+
+        function computeDefaultSkuMap() {
+            const map = {};
+            for (const style in sharedPackageData) {
+                for (const tier in sharedPackageData[style]) {
+                    const comps = sharedPackageData[style][tier].components || {};
+                    for (const compId in comps) {
+                        if (!map[compId]) {
+                            map[compId] = 'IRP-' + compId.toUpperCase().replace(/[^A-Z0-9]+/g, '-');
+                        }
+                    }
+                }
+            }
+            return map;
+        }
+        const defaultSkuMap = computeDefaultSkuMap();
+
+        function buildUrl(path, params) {
+            params = params || {};
+            const base = (config.storeUrl || '').replace(/\/+$/, '');
+            let url = `${base}${path}`;
+            if (config.useMock) {
+                if (Object.keys(params).length > 0) {
+                    url += `?${new URLSearchParams(params).toString()}`;
+                }
+                return url || '';
+            }
+            const qp = new URLSearchParams(Object.assign({}, params, {
+                consumer_key: config.consumerKey,
+                consumer_secret: config.consumerSecret
+            }));
+            url += `?${qp.toString()}`;
+            return url;
+        }
+
+        async function testConnection() {
+            if (config.useMock) return { ok: true, message: 'Mock mode enabled' };
+            if (!isConfigured()) return { ok: false, message: 'Missing store URL or API keys' };
+            try {
+                const resp = await fetch(buildUrl('/wp-json/wc/v3/products', { per_page: 1 }), { method: 'GET' });
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                return { ok: true, message: 'Connection OK' };
+            } catch (e) {
+                return { ok: false, message: e.message || String(e) };
+            }
+        }
+
+        function findComponentByIdInShared(compId) {
+            for (const style in sharedPackageData) {
+                for (const tier in sharedPackageData[style]) {
+                    const comps = sharedPackageData[style][tier].components || {};
+                    if (Object.prototype.hasOwnProperty.call(comps, compId)) return comps[compId];
+                }
+            }
+            return null;
+        }
+
+        async function fetchAllProducts() {
+            if (config.useMock) {
+                const products = [];
+                let idCounter = 1000;
+                for (const [compId, sku] of Object.entries(defaultSkuMap)) {
+                    const comp = findComponentByIdInShared(compId);
+                    const price = comp && typeof comp.price === 'number' ? comp.price : 1.0;
+                    products.push({ id: idCounter++, sku, price: String(price) });
+                }
+                return products;
+            }
+            const all = [];
+            let page = 1; const per_page = 100; let more = true;
+            while (more) {
+                const resp = await fetch(buildUrl('/wp-json/wc/v3/products', { per_page, page }), { method: 'GET' });
+                if (!resp.ok) throw new Error('Products fetch failed: ' + resp.status);
+                const batch = await resp.json();
+                all.push.apply(all, batch);
+                more = batch.length === per_page;
+                page += 1;
+                if (page > 20) break; // guard
+            }
+            return all;
+        }
+
+        function buildProductIndex(products) {
+            const index = {};
+            (products || []).forEach(p => { if (p && p.sku) index[p.sku] = p; });
+            config.productIndex = index;
+            config.lastSync = new Date().toISOString();
+            saveConfig();
+        }
+
+        async function syncCatalog() {
+            if (!isConfigured()) throw new Error('WooCommerce not configured');
+            const products = await fetchAllProducts();
+            buildProductIndex(products);
+            let updates = 0, missing = 0;
+            for (const [compId, sku] of Object.entries(defaultSkuMap)) {
+                const product = config.productIndex[sku];
+                if (product) {
+                    const price = parseFloat(product.price || product.regular_price || product.sale_price || '0');
+                    if (!isNaN(price) && price > 0) {
+                        const comp = findComponentByIdInShared(compId);
+                        if (comp) { comp.price = price; updates += 1; }
+                    }
+                } else {
+                    missing += 1;
+                }
+            }
+            return { updates, missing, total: (products || []).length, lastSync: config.lastSync };
+        }
+
+        function computeQuantitiesForComponents(selections, components, waste) {
+            waste = typeof waste === 'number' ? waste : 0.10;
+            const numIntDoors = parseInt(selections.interiorDoors) || 0;
+            const numExtDoors = parseInt(selections.exteriorDoors) || 0;
+            const sqFt = parseFloat(selections.sqFt) || 0;
+            const numWindows = parseInt(selections.windows) || 0;
+            const mainLivingSqFt = parseFloat(selections.mainLivingSqFt) || (sqFt * 0.35);
+            const tier = selections.tier;
+            const res = {};
+            for (const compId in components) {
+                if (!Object.prototype.hasOwnProperty.call(components, compId)) continue;
+                const comp = components[compId];
+                let qty = 0;
+                switch (comp.type) {
+                    case 'interiorDoor': qty = numIntDoors; break;
+                    case 'exteriorDoor': qty = numExtDoors; break;
+                    case 'hardware': qty = numIntDoors + numExtDoors; break;
+                    default:
+                        if (comp.unit === 'LF') {
+                            switch (comp.category) {
+                                case 'baseboard': qty = sqFt * 1.0 * (1 + waste); break;
+                                case 'casing': qty = ((numIntDoors * 17) + (numExtDoors * 20) + (numWindows * 17)) * (1 + waste); break;
+                                case 'crown': {
+                                    let crownIsApplicable = false; const currentPrice = comp.price;
+                                    if (tier === 'Premium') crownIsApplicable = true;
+                                    else if (tier === 'Select' && currentPrice > 0) crownIsApplicable = true;
+                                    if (crownIsApplicable) qty = Math.max(0, (4 * Math.sqrt(mainLivingSqFt)) * 1.2) * (1 + waste);
+                                    break;
+                                }
+                                case 'generalTrim':
+                                    if ((comp.name || '').toLowerCase().includes('window stool')) qty = numWindows * 4 * (1 + waste);
+                                    else qty = sqFt * 0.05 * (1 + waste);
+                                    break;
+                            }
+                        }
+                }
+                if (qty > 0) res[compId] = Math.round(qty);
+            }
+            return res;
+        }
+
+        async function ensureProductIndex() {
+            if (!config.productIndex || Object.keys(config.productIndex).length === 0) {
+                const prods = await fetchAllProducts();
+                buildProductIndex(prods);
+            }
+        }
+
+        async function createDraftOrderFromSelections(selections) {
+            await ensureProductIndex();
+            const pkg = sharedPackageData[selections.style] && sharedPackageData[selections.style][selections.tier];
+            if (!pkg) throw new Error('Invalid package selections');
+            const quantities = computeQuantitiesForComponents(selections, pkg.components);
+            const line_items = [];
+            for (const [compId, qty] of Object.entries(quantities)) {
+                const sku = defaultSkuMap[compId];
+                if (!sku) continue;
+                const product = config.productIndex[sku];
+                if (product) line_items.push({ product_id: product.id, quantity: qty });
+                else if (config.useMock) line_items.push({ sku, quantity: qty, name: compId });
+                else throw new Error(`Product with SKU ${sku} not found in WooCommerce`);
+            }
+            const fee_lines = [];
+            if (selections.includeInstallation) {
+                const numIntDoors = parseInt(selections.interiorDoors) || 0;
+                const numExtDoors = parseInt(selections.exteriorDoors) || 0;
+                const sqFt = parseFloat(selections.sqFt) || 0;
+                const numWindows = parseInt(selections.windows) || 0;
+                const mainLivingSqFt = parseFloat(selections.mainLivingSqFt) || (sqFt * 0.35);
+                const installRates = pkg.installation || {};
+                const WASTE = 0.10;
+                const totalBaseLF = sqFt * 1.0 * (1 + WASTE);
+                const totalCasingLF = ((numIntDoors * 17) + (numExtDoors * 20) + (numWindows * 17)) * (1 + WASTE);
+                let totalCrownLF = 0;
+                const crownComp = Object.values(pkg.components || {}).find(c => c && c.category === 'crown');
+                const crownPrice = crownComp ? crownComp.price : 0;
+                if (selections.tier === 'Premium' || (selections.tier === 'Select' && crownPrice > 0)) {
+                    totalCrownLF = Math.max(0, (4 * Math.sqrt(mainLivingSqFt)) * 1.2) * (1 + WASTE);
+                }
+                const totalTrimLF = totalBaseLF + totalCasingLF + totalCrownLF;
+                const installCost = (installRates.intDoor || 0) * numIntDoors + (installRates.extDoor || 0) * numExtDoors + (installRates.trimLF || 0) * totalTrimLF;
+                if (installCost > 0) fee_lines.push({ name: 'Installation (estimated)', total: installCost.toFixed(2) });
+            }
+            const orderPayload = {
+                status: 'pending', set_paid: false,
+                line_items: line_items, fee_lines: fee_lines,
+                billing: { first_name: selections.contactName || 'Estimator', email: selections.contactEmail || 'estimator@example.com', phone: selections.contactPhone || '' },
+                shipping: { first_name: selections.contactName || 'Estimator' },
+                meta_data: [
+                    { key: 'irp_package', value: `${selections.style} - ${selections.tier}` },
+                    { key: 'irp_zip', value: selections.projectZip || '' },
+                    { key: 'irp_user_role', value: selections.userRole || '' }
+                ],
+                customer_note: `IRP estimator quote. Hardware: ${selections.hardwareFinish}`
+            };
+            if (config.useMock) {
+                const id = Math.floor(Math.random() * 90000) + 10000;
+                const order = { id, number: String(id), status: 'pending', line_items: line_items, fee_lines: fee_lines };
+                return { order, admin_url: `https://mock.local/wp-admin/post.php?post=${id}&action=edit` };
+            }
+            const resp = await fetch(buildUrl('/wp-json/wc/v3/orders'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(orderPayload) });
+            if (!resp.ok) {
+                const text = await resp.text();
+                throw new Error(`Order create failed: HTTP ${resp.status} ${text}`);
+            }
+            const order = await resp.json();
+            const admin_url = `${config.storeUrl.replace(/\/+$/, '')}/wp-admin/post.php?post=${order.id}&action=edit`;
+            return { order, admin_url };
+        }
+
+        return { loadConfig, saveConfig, setConfig, getConfig, testConnection, syncCatalog, createDraftOrderFromSelections, defaultSkuMap };
+    })();
+
     // --- FRONTEND IRP TOOL LOGIC ---
     const irpProgressBar = document.getElementById('irpProgressBar');
     const irpSteps = document.querySelectorAll('.irp-step');
@@ -876,6 +1160,26 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // --- INITIALIZATION FOR BOTH TOOLS ---
+    async function runWooCommerceServiceTests() {
+        const orig = JSON.parse(JSON.stringify(WooCommerceService.getConfig()));
+        WooCommerceService.setConfig({ useMock: true });
+        let passed = true; const messages = [];
+        const skuCount = Object.keys(WooCommerceService.defaultSkuMap || {}).length;
+        if (skuCount === 0) { passed = false; messages.push('SKU map empty'); }
+        try {
+            const res = await WooCommerceService.syncCatalog();
+            if (typeof res.updates !== 'number') { passed = false; messages.push('Sync did not return counts'); }
+        } catch (e) { passed = false; messages.push('Sync failed in mock: ' + (e.message || e)); }
+        try {
+            const res = await WooCommerceService.createDraftOrderFromSelections(irpSelections);
+            if (!res || !res.order || !res.order.line_items || res.order.line_items.length === 0) {
+                passed = false; messages.push('Order creation returned no line items');
+            }
+        } catch (e) { passed = false; messages.push('Order creation failed in mock: ' + (e.message || e)); }
+        WooCommerceService.setConfig(orig);
+        return { passed, message: passed ? 'All WooCommerce tests passed' : messages.join('; ') };
+    }
+
     function initializeBothTools() {
         // Backend Tool Init
         backendPopulateGranularControls();
@@ -895,7 +1199,121 @@ document.addEventListener('DOMContentLoaded', function () {
         // Frontend Tool Init
         irpSyncSelectionsWithInputs(); 
         irpShowStep(0); 
-        irpLoadCustomizationOptions(); 
+        irpLoadCustomizationOptions();
+
+        // WooCommerce UI Init
+        const cfg = WooCommerceService.loadConfig();
+        const wooStoreUrlInput = document.getElementById('wooStoreUrlInput');
+        const wooConsumerKeyInput = document.getElementById('wooConsumerKeyInput');
+        const wooConsumerSecretInput = document.getElementById('wooConsumerSecretInput');
+        const wooUseMockCheckbox = document.getElementById('wooUseMockCheckbox');
+        const wooAdminStatus = document.getElementById('wooAdminStatus');
+        const wooLastSyncInfo = document.getElementById('wooLastSyncInfo');
+        const wooSaveSettingsBtn = document.getElementById('wooSaveSettingsBtn');
+        const wooTestConnectionBtn = document.getElementById('wooTestConnectionBtn');
+        const wooSyncCatalogBtn = document.getElementById('wooSyncCatalogBtn');
+        const wooRunTestsBtn = document.getElementById('wooRunTestsBtn');
+        const wooPushBtn = document.getElementById('wooPushBtn');
+        const wooViewOrderBtn = document.getElementById('wooViewOrderBtn');
+        const wooStatusMessage = document.getElementById('wooStatusMessage');
+
+        function refreshSettingsInputs() {
+            if (!wooStoreUrlInput) return;
+            wooStoreUrlInput.value = cfg.storeUrl || '';
+            wooConsumerKeyInput.value = cfg.consumerKey || '';
+            wooConsumerSecretInput.value = cfg.consumerSecret || '';
+            wooUseMockCheckbox.checked = !!cfg.useMock;
+            if (wooLastSyncInfo) {
+                wooLastSyncInfo.textContent = cfg.lastSync ? `Last sync: ${new Date(cfg.lastSync).toLocaleString()}` : 'Catalog not synced yet';
+            }
+        }
+        function setAdminStatus(ok, msg) {
+            if (!wooAdminStatus) return;
+            wooAdminStatus.textContent = msg || '';
+            wooAdminStatus.classList.remove('success','error');
+            wooAdminStatus.classList.add(ok ? 'success' : 'error');
+        }
+        function setUserStatus(ok, msg) {
+            if (!wooStatusMessage) return;
+            wooStatusMessage.textContent = msg || '';
+            wooStatusMessage.classList.remove('success','error');
+            wooStatusMessage.classList.add(ok ? 'success' : 'error');
+        }
+
+        refreshSettingsInputs();
+
+        if (wooSaveSettingsBtn) {
+            wooSaveSettingsBtn.addEventListener('click', () => {
+                WooCommerceService.setConfig({
+                    storeUrl: (wooStoreUrlInput.value || '').trim(),
+                    consumerKey: (wooConsumerKeyInput.value || '').trim(),
+                    consumerSecret: (wooConsumerSecretInput.value || '').trim(),
+                    useMock: !!wooUseMockCheckbox.checked
+                });
+                setAdminStatus(true, 'Settings saved');
+            });
+        }
+        if (wooTestConnectionBtn) {
+            wooTestConnectionBtn.addEventListener('click', async () => {
+                const res = await WooCommerceService.testConnection();
+                setAdminStatus(res.ok, res.message);
+            });
+        }
+        if (wooSyncCatalogBtn) {
+            wooSyncCatalogBtn.addEventListener('click', async () => {
+                setAdminStatus(true, 'Syncing catalog...');
+                try {
+                    const res = await WooCommerceService.syncCatalog();
+                    setAdminStatus(true, `Sync complete. Updated ${res.updates} items. Missing ${res.missing}.`);
+                    if (wooLastSyncInfo) wooLastSyncInfo.textContent = res.lastSync ? `Last sync: ${new Date(res.lastSync).toLocaleString()}` : '';
+                    backendPopulateGranularControls();
+                    backendCalculateAndDisplayEstimate();
+                    irpCalculateAndDisplayFinalEstimate();
+                } catch (e) {
+                    setAdminStatus(false, e.message || String(e));
+                }
+            });
+        }
+        if (wooRunTestsBtn) {
+            wooRunTestsBtn.addEventListener('click', async () => {
+                const results = await runWooCommerceServiceTests();
+                setAdminStatus(results.passed, results.message);
+            });
+        }
+        if (wooPushBtn) {
+            wooPushBtn.addEventListener('click', async () => {
+                setUserStatus(true, 'Pushing to WooCommerce...');
+                wooPushBtn.disabled = true;
+                try {
+                    const res = await WooCommerceService.createDraftOrderFromSelections(irpSelections);
+                    setUserStatus(true, `Draft order created (#${res.order.id || res.order.number}).`);
+                    if (wooViewOrderBtn) {
+                        wooViewOrderBtn.style.display = 'inline-block';
+                        wooViewOrderBtn.onclick = () => window.open(res.admin_url, '_blank');
+                    }
+                } catch (e) {
+                    setUserStatus(false, e.message || String(e));
+                } finally {
+                    wooPushBtn.disabled = false;
+                }
+            });
+        }
+
+        // Periodic background sync every hour if configured and not mock
+        if (cfg.storeUrl && !cfg.useMock) {
+            setTimeout(async () => {
+                try {
+                    const res = await WooCommerceService.syncCatalog();
+                    if (wooLastSyncInfo) wooLastSyncInfo.textContent = res.lastSync ? `Last sync: ${new Date(res.lastSync).toLocaleString()}` : '';
+                } catch (e) { /* ignore */ }
+            }, 500);
+            setInterval(async () => {
+                try {
+                    const res = await WooCommerceService.syncCatalog();
+                    if (wooLastSyncInfo) wooLastSyncInfo.textContent = res.lastSync ? `Last sync: ${new Date(res.lastSync).toLocaleString()}` : '';
+                } catch (e) { /* ignore periodic errors */ }
+            }, 60 * 60 * 1000);
+        }
     }
 
     initializeBothTools();
