@@ -1,0 +1,30 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Dependencies
+node_modules/
+
+# Build output
+build/
+dist/
+.out/
+.next/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Env
+.env
+.env.*
+
+# Editors
+.vscode/
+.idea/
+
+# Tests
+coverage/
+playwright-report/
