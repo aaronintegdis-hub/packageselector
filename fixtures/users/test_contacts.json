@@ -1,0 +1,4 @@
+[
+  {"name": "Test Builder", "email": "test@builder.com", "phone": "555-123-4567", "zip": "72701", "role": "builder"},
+  {"name": "QA Contractor", "email": "qa.contractor@example.com", "phone": "555-555-0000", "zip": "72712", "role": "contractor"}
+]

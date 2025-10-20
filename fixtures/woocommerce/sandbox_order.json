@@ -1,0 +1,16 @@
+{
+  "id": 123456,
+  "status": "pending",
+  "currency": "USD",
+  "customer_id": 0,
+  "billing": {"first_name": "Test", "last_name": "Builder", "email": "test@builder.com"},
+  "shipping": {"address_1": "123 Main St", "city": "Fayetteville", "state": "AR", "postcode": "72701", "country": "US"},
+  "line_items": [
+    {"name": "Integrity Pro-Ready Package (Traditional - Essentials)", "quantity": 1, "total": "4999.00"}
+  ],
+  "meta_data": [
+    {"key": "irp_style", "value": "Traditional"},
+    {"key": "irp_tier", "value": "Essentials"},
+    {"key": "include_installation", "value": false}
+  ]
+}
