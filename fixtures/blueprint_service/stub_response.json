@@ -1,0 +1,11 @@
+{
+  "fileName": "plan_A_sample.pdf",
+  "pages": 14,
+  "detectedRooms": 6,
+  "estimatedMainLivingSqFt": 980,
+  "estimatedTotalSqFt": 2450,
+  "doors": {"interior": 20, "exterior": 3},
+  "windows": 16,
+  "confidence": 0.74,
+  "notes": "Stubbed blueprint metadata; not the result of real parsing."
+}

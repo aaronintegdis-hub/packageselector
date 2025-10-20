@@ -1,0 +1,9 @@
+{
+  "vendor": "Competitrim API",
+  "region": "NWA",
+  "packages": [
+    {"style": "Traditional", "tier": "Essentials", "materialSubtotal": 3500.00, "currency": "USD"},
+    {"style": "Modern", "tier": "Select", "materialSubtotal": 6200.00, "currency": "USD"}
+  ],
+  "meta": {"requestedAt": "2025-01-15T12:00:00Z", "apiVersion": "v1.2"}
+}

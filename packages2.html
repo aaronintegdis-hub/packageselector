@@ -188,9 +188,16 @@
              .irp-header-text p { font-size: 0.9rem; }
             .irp-step { padding: 20px; }
             .irp-progress-bar { margin-left: 20px; margin-right: 20px;}
-        }
+            }
 
-    </style>
+            /* Debug panel (dev/QA) */
+            .irp-debug-toggle { position: fixed; right: 16px; bottom: 16px; z-index: 1000; background: var(--color-primary); color:#fff; border:none; border-radius: 20px; padding:8px 12px; box-shadow: var(--shadow-soft); cursor:pointer; }
+            .irp-debug-panel { position: fixed; right: 16px; bottom: 60px; width: 320px; max-height: 60vh; overflow:auto; background:#fff; border:1px solid var(--color-border); border-radius:8px; box-shadow: var(--shadow-soft); z-index: 1000; padding: 12px; display:none; }
+            .irp-debug-panel h4 { margin-bottom:8px; font-size: 1rem; }
+            .irp-debug-section { margin-bottom: 12px; }
+            .irp-debug-panel input[type="number"] { width: 100px; }
+            .irp-debug-results { font-family: var(--font-family-main); font-size: 0.85rem; color: var(--color-text); background:#f8f9fa; border:1px solid var(--color-border); padding:8px; border-radius:6px; }
+            </style>
 </head>
 <body>
     <h1 class="page-main-title">Integrity Package Management</h1>
@@ -356,6 +363,180 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
+    // Lightweight analytics client and debug utilities
+    const urlParams = new URLSearchParams(window.location.search);
+    const Analytics = {
+        enabled: false,
+        provider: 'console',
+        init() {
+            const q = urlParams.get('analytics');
+            try {
+                if (q === 'on') localStorage.setItem('irp_analytics_enabled', 'true');
+                if (q === 'off') localStorage.setItem('irp_analytics_enabled', 'false');
+            } catch (e) {}
+            let ls = null;
+            try { ls = localStorage.getItem('irp_analytics_enabled'); } catch (e) {}
+            this.enabled = ls === 'true';
+            if (this.enabled && window.posthog && typeof window.posthog.capture === 'function') this.provider = 'posthog';
+            else if (this.enabled && window.analytics && typeof window.analytics.track === 'function') this.provider = 'segment';
+            else this.provider = 'console';
+        },
+        track(event, props = {}) {
+            const payload = Object.assign({ ts: Date.now() }, props);
+            if (!this.enabled) { console.debug('[analytics]', event, payload); return; }
+            try {
+                if (this.provider === 'posthog') window.posthog.capture(event, payload);
+                else if (this.provider === 'segment') window.analytics.track(event, payload);
+                else console.debug('[analytics]', event, payload);
+            } catch (e) { console.warn('Analytics track error', e); }
+        }
+    };
+    Analytics.init();
+
+    const Debug = {
+        enabled: (function(){
+            const q = urlParams.get('debug');
+            try {
+                if (q === '1' || q === 'true' || q === 'on') localStorage.setItem('irp_debug', 'true');
+                if (q === '0' || q === 'false' || q === 'off') localStorage.setItem('irp_debug', 'false');
+            } catch(e) {}
+            try { return localStorage.getItem('irp_debug') === 'true'; } catch(e) { return false; }
+        })(),
+        createPanel() {
+            if (!this.enabled) return;
+            const toggle = document.createElement('button');
+            toggle.className = 'irp-debug-toggle';
+            toggle.id = 'irpDebugToggleBtn';
+            toggle.textContent = 'Debug';
+            const panel = document.createElement('div');
+            panel.className = 'irp-debug-panel';
+            panel.id = 'irpDebugPanel';
+            panel.innerHTML = `
+      <h4>Debug Panel</h4>
+      <div class="irp-debug-section">
+        <strong>Performance</strong><br>
+        Iterations: <input type="number" id="irpBenchmarkIterations" value="5000" min="100" step="100">
+        <button class="irp-btn irp-btn-secondary" id="irpRunBenchmarkBtn">Run Quoting Benchmark</button>
+        <div class="irp-debug-results" id="irpBenchmarkResults"></div>
+      </div>
+      <div class="irp-debug-section">
+        <strong>Simulate File Upload</strong><br>
+        <input type="file" id="irpUploadStubInput" />
+        <div class="irp-debug-results" id="irpUploadResults"></div>
+      </div>
+    `;
+            document.body.appendChild(toggle);
+            document.body.appendChild(panel);
+            toggle.addEventListener('click', () => {
+                panel.style.display = (panel.style.display === 'none' || panel.style.display === '') ? 'block' : 'none';
+            });
+            document.getElementById('irpRunBenchmarkBtn').addEventListener('click', () => {
+                const iterations = parseInt(document.getElementById('irpBenchmarkIterations').value) || 5000;
+                const resEl = document.getElementById('irpBenchmarkResults');
+                const start = performance.now();
+                let totals;
+                for (let i = 0; i < iterations; i++) { totals = irpComputeEstimateTotals(irpSelections); }
+                const end = performance.now();
+                const duration = end - start;
+                const avg = duration / iterations;
+                const opsSec = iterations / (duration / 1000);
+                resEl.textContent = `Iterations: ${iterations}, total: ${((totals && totals.total) || 0).toFixed(2)}, avg: ${avg.toFixed(4)} ms/iter, ops/sec: ${opsSec.toFixed(1)}`;
+            });
+            document.getElementById('irpUploadStubInput').addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                const resEl = document.getElementById('irpUploadResults');
+                if (!file) { resEl.textContent = 'No file selected'; return; }
+                const reader = new FileReader();
+                const t0 = performance.now();
+                reader.onload = () => {
+                    const t1 = performance.now();
+                    const bytes = file.size;
+                    const ms = t1 - t0;
+                    const mb = bytes / (1024 * 1024);
+                    const throughput = mb / (ms / 1000);
+                    resEl.textContent = `Read ${mb.toFixed(2)} MB in ${ms.toFixed(1)} ms (${throughput.toFixed(1)} MB/s)`;
+                };
+                reader.onerror = () => { resEl.textContent = 'Read error'; };
+                reader.readAsArrayBuffer(file);
+            });
+        }
+    };
+
+    function irpComputeEstimateTotals(selections) {
+        if (!selections || !selections.style || !selections.tier) return { materialSubtotal: 0, installCost: 0, salesTax: 0, total: 0 };
+        const packageInfo = (typeof sharedPackageData !== 'undefined') ? (sharedPackageData[selections.style] && sharedPackageData[selections.style][selections.tier]) : null;
+        if (!packageInfo) return { materialSubtotal: 0, installCost: 0, salesTax: 0, total: 0 };
+        const components = packageInfo.components || {};
+        const numIntDoors = parseInt(selections.interiorDoors) || 0;
+        const numExtDoors = parseInt(selections.exteriorDoors) || 0;
+        const sqFt = parseFloat(selections.sqFt) || 0;
+        const numWindows = parseInt(selections.windows) || 0;
+        const mainLivingSqFt = parseFloat(selections.mainLivingSqFt) || (sqFt * 0.35);
+        const includeInstall = !!selections.includeInstallation;
+        const NWA_SALES_TAX_RATE = 0.0975;
+        const WASTE_FACTOR = 0.10;
+
+        let materialSubtotal = 0;
+
+        // Doors and hardware by type
+        for (const compId in components) {
+            if (!Object.prototype.hasOwnProperty.call(components, compId)) continue;
+            const comp = components[compId];
+            if (comp.type === 'interiorDoor') materialSubtotal += (comp.price || 0) * numIntDoors;
+            if (comp.type === 'exteriorDoor') materialSubtotal += (comp.price || 0) * numExtDoors;
+            if (comp.type === 'hardware') materialSubtotal += (comp.price || 0) * (numIntDoors + numExtDoors);
+        }
+
+        // LF categories
+        let totalBaseLF = sqFt * 1.0 * (1 + WASTE_FACTOR);
+        let totalCasingLF = ((numIntDoors * 17) + (numExtDoors * 20) + (numWindows * 17)) * (1 + WASTE_FACTOR);
+        let totalCrownLF = 0;
+
+        for (const compId in components) {
+            if (!Object.prototype.hasOwnProperty.call(components, compId)) continue;
+            const comp = components[compId];
+            if (comp.unit !== 'LF') continue;
+            switch (comp.category) {
+                case 'baseboard': materialSubtotal += (comp.price || 0) * totalBaseLF; break;
+                case 'casing': materialSubtotal += (comp.price || 0) * totalCasingLF; break;
+                case 'crown': {
+                    let crownIsApplicable = false;
+                    if (selections.tier === 'Premium') crownIsApplicable = true;
+                    else if (selections.tier === 'Select' && (comp.price || 0) > 0) crownIsApplicable = true;
+                    if (crownIsApplicable) {
+                        totalCrownLF = Math.max(0, (4 * Math.sqrt(mainLivingSqFt)) * 1.2) * (1 + WASTE_FACTOR);
+                        materialSubtotal += (comp.price || 0) * totalCrownLF;
+                    }
+                    break;
+                }
+                case 'generalTrim': {
+                    if ((comp.name || '').toLowerCase().includes('window stool')) {
+                        materialSubtotal += (comp.price || 0) * (numWindows * 4 * (1 + WASTE_FACTOR));
+                    } else {
+                        materialSubtotal += (comp.price || 0) * (sqFt * 0.05 * (1 + WASTE_FACTOR));
+                    }
+                    break;
+                }
+            }
+        }
+
+        let totalEstimate = materialSubtotal;
+        let installCost = 0;
+        if (includeInstall) {
+            const installRates = packageInfo.installation || {};
+            const installInt = installRates.intDoor || 0;
+            const installExt = installRates.extDoor || 0;
+            const installTrim = installRates.trimLF || 0;
+            installCost += installInt * numIntDoors;
+            installCost += installExt * numExtDoors;
+            installCost += installTrim * (totalBaseLF + totalCasingLF + totalCrownLF);
+            totalEstimate += installCost;
+        }
+        const salesTaxAmount = totalEstimate * NWA_SALES_TAX_RATE;
+        totalEstimate += salesTaxAmount;
+        return { materialSubtotal, installCost, salesTax: salesTaxAmount, total: totalEstimate };
+    }
+
     // --- SHARED DATA MODEL (Backend tool will modify this directly) ---
     let sharedPackageData = {
         "Traditional": { 
@@ -459,12 +640,15 @@ document.addEventListener('DOMContentLoaded', function () {
             event.target.classList.add('active');
             backendPopulateGranularControls();
             backendUpdateInstallationDefaults();
+            Analytics.track('config_style_change', { style: backendCurrentStyle });
         }
     }
 
     function backendHandleMasterTierChange() {
         backendPopulateGranularControls();
         backendUpdateInstallationDefaults();
+        const tierName = backendTierMap[backendMasterTierSlider.value];
+        Analytics.track('config_tier_change', { tier: tierName });
     }
 
     function backendHandleGranularPriceChange(event) {
@@ -483,6 +667,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const slider = document.getElementById(`backend_${compId}_price_slider`);
         if (slider) slider.value = newPrice;
         backendCalculateAndDisplayEstimate();
+        try { Analytics.track('config_component_price_change', { compId, style, tier, newPrice: newPrice }); } catch (e) {}
     }
 
     function backendHandleGranularSliderChange(event) {
@@ -683,6 +868,7 @@ document.addEventListener('DOMContentLoaded', function () {
         irpCurrentStep = stepIndex;
         irpUpdateProgressBar();
         irpUpdateNavigationButtons();
+        Analytics.track('irp_step_view', { stepIndex, stepId: irpSteps[stepIndex] ? irpSteps[stepIndex].id : undefined });
     }
 
     function irpUpdateNavigationButtons() {
@@ -711,6 +897,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (el.dataset.style === style) el.classList.add('selected');
             });
             irpNextBtn.disabled = false;
+            Analytics.track('irp_style_selected', { style });
         });
     });
 
@@ -723,6 +910,7 @@ document.addEventListener('DOMContentLoaded', function () {
             card.classList.add('selected');
             irpNextBtn.disabled = false;
             irpLoadCustomizationOptions();
+            Analytics.track('irp_tier_selected', { tier: card.dataset.tier });
         }
     });
 
@@ -749,6 +937,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 irpSelections.hardwareFinish = clickedCard.dataset.optionValue;
                 irpCustomizationOptionsDiv.querySelectorAll('.irp-option-card[data-option-key="hardwareFinish"]').forEach(c => c.classList.remove('selected'));
                 clickedCard.classList.add('selected');
+                Analytics.track('irp_option_selected', { key: 'hardwareFinish', value: irpSelections.hardwareFinish });
             });
         });
     }
@@ -772,7 +961,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     });
-    irpIncludeInstallationCheckbox.addEventListener('change', (e) => irpSelections.includeInstallation = e.target.checked);
+    irpIncludeInstallationCheckbox.addEventListener('change', (e) => { irpSelections.includeInstallation = e.target.checked; Analytics.track('irp_install_toggle', { enabled: irpSelections.includeInstallation }); });
 
     function irpValidateContactForm() {
         return irpContactName.value.trim() !== '' && irpContactEmail.value.trim() !== '' && 
@@ -799,62 +988,33 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function irpCalculateAndDisplayFinalEstimate() {
         if (!irpSelections.style || !irpSelections.tier) { summaryTotalPriceEl.textContent = "$ --.--"; return; }
-        
-        const packageInfo = sharedPackageData[irpSelections.style]?.[irpSelections.tier];
-        if (!packageInfo) { summaryTotalPriceEl.textContent = "$ Error"; return; }
-
-        const components = packageInfo.components; 
-        const numIntDoors = parseInt(irpSelections.interiorDoors) || 0;
-        const numExtDoors = parseInt(irpSelections.exteriorDoors) || 0;
-        const sqFt = parseFloat(irpSelections.sqFt) || 0;
-        const numWindows = parseInt(irpSelections.windows) || 0;
-        const mainLivingSqFt = parseFloat(irpSelections.mainLivingSqFt) || (sqFt * 0.35);
-        const includeInstall = irpSelections.includeInstallation;
-        const NWA_SALES_TAX_RATE = 0.0975; 
-        const WASTE_FACTOR = 0.10; 
-
-        let materialSubtotal = 0;
-        materialSubtotal += (components.int_door_trad_ess?.price || components.int_door_mod_ess?.price || components.int_door_shake_ess?.price || 0) * numIntDoors; // Example, needs to be dynamic based on actual component ID in package
-        materialSubtotal += (components.ext_door_trad_ess?.price || components.ext_door_mod_ess?.price || components.ext_door_shake_ess?.price || 0) * numExtDoors;
-        
-        let totalBaseLF = sqFt * 1.0 * (1 + WASTE_FACTOR);
-        let totalCasingLF = ((numIntDoors * 17) + (numExtDoors * 20) + (numWindows * 17)) * (1 + WASTE_FACTOR);
-        materialSubtotal += (components.base_trad_ess?.price || components.base_mod_ess?.price || components.base_shake_ess?.price || 0) * totalBaseLF;
-        materialSubtotal += (components.case_trad_ess?.price || components.case_mod_ess?.price || components.case_shake_ess?.price || 0) * totalCasingLF;
-
-        let totalCrownLF = 0;
-        const crownPrice = components.crown_trad_sel?.price || components.crown_mod_sel?.price || components.crown_shake_sel?.price || 0; // Example
-        if (crownPrice > 0 && (irpSelections.tier === "Premium" || (irpSelections.tier === "Select" && crownPrice > 0))) {
-            totalCrownLF = Math.max(0, (4 * Math.sqrt(mainLivingSqFt)) * 1.2) * (1 + WASTE_FACTOR);
-            materialSubtotal += crownPrice * totalCrownLF;
-        }
-        materialSubtotal += (components.hardware_trad_ess?.price || components.hardware_mod_ess?.price || components.hardware_shake_ess?.price || 0) * (numIntDoors + numExtDoors);
-            
-        let totalEstimate = materialSubtotal;
-        let installCost = 0;
-        if (includeInstall) {
-            const installRates = packageInfo.installation;
-            installCost += (installRates.intDoor || 0) * numIntDoors;
-            installCost += (installRates.extDoor || 0) * numExtDoors;
-            installCost += (installRates.trimLF || 0) * (totalBaseLF + totalCasingLF + totalCrownLF);
-            totalEstimate += installCost;
-        }
-        const salesTaxAmount = totalEstimate * NWA_SALES_TAX_RATE;
-        totalEstimate += salesTaxAmount;
-
+        const totals = irpComputeEstimateTotals(irpSelections);
         summaryPackageEl.textContent = `${irpSelections.style} - ${irpSelections.tier}`;
         summaryOptionsEl.textContent = `Hardware: ${irpSelections.hardwareFinish.replace("_"," ").replace(/\b\w/g, l => l.toUpperCase())}`;
-        summaryMaterialPriceEl.textContent = `$${materialSubtotal.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-        summaryInstallPEl.style.display = includeInstall ? 'flex' : 'none';
-        summaryInstallPriceEl.textContent = `$${installCost.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-        summarySalesTaxEl.textContent = `$${salesTaxAmount.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-        summaryTotalPriceEl.textContent = `$${totalEstimate.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        summaryMaterialPriceEl.textContent = `${totals.materialSubtotal.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        summaryInstallPEl.style.display = irpSelections.includeInstallation ? 'flex' : 'none';
+        summaryInstallPriceEl.textContent = `${totals.installCost.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        summarySalesTaxEl.textContent = `${totals.salesTax.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        summaryTotalPriceEl.textContent = `${totals.total.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        summaryMaterialPriceEl.textContent = "$" + summaryMaterialPriceEl.textContent;
+        summaryInstallPriceEl.textContent = "$" + summaryInstallPriceEl.textContent;
+        summarySalesTaxEl.textContent = "$" + summarySalesTaxEl.textContent;
+        summaryTotalPriceEl.textContent = "$" + summaryTotalPriceEl.textContent;
+        Analytics.track('irp_estimate_calculated', {
+            style: irpSelections.style,
+            tier: irpSelections.tier,
+            includeInstallation: irpSelections.includeInstallation,
+            subtotal: Math.round(totals.materialSubtotal * 100) / 100,
+            tax: Math.round(totals.salesTax * 100) / 100,
+            total: Math.round(totals.total * 100) / 100
+        });
     }
 
     function irpSubmitFormData() { 
         irpFormResponseMessage.textContent = ''; irpFormResponseMessage.className = '';
         const formDataToSubmit = { name: irpSelections.contactName, email: irpSelections.contactEmail, phone: irpSelections.contactPhone, zip: irpSelections.projectZip, role: irpSelections.userRole, packageStyle: irpSelections.style, packageTier: irpSelections.tier, hardwareFinish: irpSelections.hardwareFinish, numInteriorDoors: irpSelections.interiorDoors, numExteriorDoors: irpSelections.exteriorDoors, sqFt: irpSelections.sqFt, includeInstallation: irpSelections.includeInstallation, windows: irpSelections.windows, mainLivingSqFt: irpSelections.mainLivingSqFt };
         console.log("Submitting Frontend Form Data (simulated):", formDataToSubmit);
+        Analytics.track('irp_estimate_submitted', { role: irpSelections.userRole, includeInstallation: irpSelections.includeInstallation, interiorDoors: irpSelections.interiorDoors, exteriorDoors: irpSelections.exteriorDoors, windows: irpSelections.windows, sqFt: irpSelections.sqFt });
         setTimeout(() => { irpFormResponseMessage.textContent = "Thank you! Your estimate summary has been sent to " + irpSelections.contactEmail + ". We'll be in touch soon!"; irpFormResponseMessage.classList.add('success'); irpPrevBtn.style.display = 'none'; }, 1000);
     }
     
@@ -866,6 +1026,7 @@ document.addEventListener('DOMContentLoaded', function () {
             else if (preset === 'medium') { irpSelections.sqFt = 2500; irpSelections.interiorDoors = 22; irpSelections.exteriorDoors = 3; irpSelections.windows = 18; irpSelections.mainLivingSqFt = 1000;}
             else if (preset === 'large') { irpSelections.sqFt = 4000; irpSelections.interiorDoors = 32; irpSelections.exteriorDoors = 4; irpSelections.windows = 28; irpSelections.mainLivingSqFt = 1500;}
             irpSyncSelectionsWithInputs(); 
+            Analytics.track('irp_test_preset_applied', { preset });
         });
     });
     document.getElementById('fillTestContactBtn')?.addEventListener('click', function() {
@@ -873,6 +1034,7 @@ document.addEventListener('DOMContentLoaded', function () {
         irpContactPhone.value = "555-123-4567"; irpProjectZip.value = "72701";
         irpUserRole.value = "builder";
         irpUpdateNavigationButtons(); 
+        Analytics.track('irp_fill_test_contact', {});
     });
 
     // --- INITIALIZATION FOR BOTH TOOLS ---
@@ -890,6 +1052,7 @@ document.addEventListener('DOMContentLoaded', function () {
         backendIncludeInstallationCheckbox.addEventListener('change', () => {
             backendInstallationCostsInputsDiv.style.display = backendIncludeInstallationCheckbox.checked ? 'block' : 'none';
             backendCalculateAndDisplayEstimate();
+            Analytics.track('config_install_toggle', { enabled: backendIncludeInstallationCheckbox.checked });
         });
 
         // Frontend Tool Init
@@ -899,6 +1062,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     initializeBothTools();
+    Debug.createPanel();
+    Analytics.track('app_loaded', { url: window.location.href, ua: navigator.userAgent, analyticsProvider: Analytics.provider, analyticsEnabled: Analytics.enabled, debugEnabled: Debug.enabled });
 
 });
 </script>
