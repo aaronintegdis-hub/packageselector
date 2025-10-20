@@ -1,0 +1,9 @@
+{
+  "status": "ok",
+  "service": "integrity-package-management-ui",
+  "env": "__ENV__",
+  "build": {
+    "timestamp": "__BUILD_TIMESTAMP__",
+    "commit": "__GIT_COMMIT__"
+  }
+}
