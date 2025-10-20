@@ -1,0 +1,2 @@
+item=door quantity=1 unit=count confidence=0.9
+item=window quantity=2 unit=count confidence=0.88

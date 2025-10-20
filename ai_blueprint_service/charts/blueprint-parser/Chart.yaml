@@ -1,0 +1,5 @@
+apiVersion: v2
+name: blueprint-parser
+version: 0.1.0
+appVersion: "0.1.0"
+description: AI/ML Blueprint Parsing Service
