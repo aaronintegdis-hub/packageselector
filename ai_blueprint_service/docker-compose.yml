@@ -1,0 +1,12 @@
+version: "3.9"
+services:
+  blueprint-parser:
+    build: .
+    image: blueprint-parser:local
+    environment:
+      - LOG_LEVEL=INFO
+      - SERVICE_TOKENS=local-token
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./:/app
