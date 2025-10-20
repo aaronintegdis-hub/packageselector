@@ -1,0 +1,251 @@
+// Prisma schema for Integrity Package Management domain
+// Database: PostgreSQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum HardwareFinish {
+  satin_nickel
+  aged_bronze
+  matte_black
+  satin_brass
+  polished_chrome
+}
+
+enum ComponentUnit {
+  EACH
+  LF
+  PER_DOOR_SET
+}
+
+enum ComponentType {
+  interiorDoor
+  exteriorDoor
+  hardware
+}
+
+enum ComponentCategory {
+  baseboard
+  casing
+  crown
+  generalTrim
+}
+
+enum WooEntityType {
+  PRODUCT
+  ORDER
+  QUOTE
+  COMPONENT
+  PACKAGE
+}
+
+enum WooSyncStatus {
+  PENDING
+  SYNCED
+  ERROR
+}
+
+enum QuoteUserRole {
+  builder
+  contractor
+  homeowner
+  other
+}
+
+enum SystemRoleName {
+  ADMIN
+  SALES
+  ESTIMATOR
+  VIEWER
+}
+
+// Core domain
+model PackageStyle {
+  id          String        @id @default(cuid())
+  name        String        @unique
+  description String?
+  styleTiers  StyleTier[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model Tier {
+  id        String      @id @default(cuid())
+  name      String      @unique
+  sortOrder Int         @default(0)
+  styleTiers StyleTier[]
+}
+
+// Represents a specific style + tier configuration
+model StyleTier {
+  id         String       @id @default(cuid())
+  style      PackageStyle @relation(fields: [styleId], references: [id])
+  styleId    String
+  tier       Tier         @relation(fields: [tierId], references: [id])
+  tierId     String
+
+  // Installation rates specific to this configuration
+  installIntDoor Decimal?  @db.Decimal(10,2)
+  installExtDoor Decimal?  @db.Decimal(10,2)
+  installTrimLF   Decimal?  @db.Decimal(10,2)
+
+  // Relations
+  componentPrices StyleTierComponentPrice[]
+  hardwareOptions StyleTierHardwareOption[]
+  quotes          Quote[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([styleId, tierId])
+}
+
+model Component {
+  id        String           @id @default(cuid())
+  code      String           @unique // source key from sharedPackageData
+  name      String
+  unit      ComponentUnit
+  type      ComponentType?
+  category  ComponentCategory?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  prices StyleTierComponentPrice[]
+}
+
+model StyleTierComponentPrice {
+  id           String     @id @default(cuid())
+  styleTier    StyleTier  @relation(fields: [styleTierId], references: [id])
+  styleTierId  String
+  component    Component  @relation(fields: [componentId], references: [id])
+  componentId  String
+  price        Decimal    @db.Decimal(10,2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([styleTierId, componentId])
+}
+
+model StyleTierHardwareOption {
+  id          String         @id @default(cuid())
+  styleTier   StyleTier      @relation(fields: [styleTierId], references: [id])
+  styleTierId String
+  finish      HardwareFinish
+
+  @@unique([styleTierId, finish])
+}
+
+// Quotes generated from the frontend estimator
+model Quote {
+  id              String         @id @default(cuid())
+  styleTier       StyleTier      @relation(fields: [styleTierId], references: [id])
+  styleTierId     String
+  hardwareFinish  HardwareFinish?
+
+  interiorDoors   Int
+  exteriorDoors   Int
+  sqFt            Int
+  windows         Int            @default(0)
+  mainLivingSqFt  Int            @default(0)
+  includeInstallation Boolean    @default(false)
+
+  taxRate         Decimal        @db.Decimal(5,4) // e.g. 0.0975
+  materialSubtotal Decimal       @db.Decimal(12,2)
+  installSubtotal  Decimal       @db.Decimal(12,2) @default(0)
+  taxAmount        Decimal       @db.Decimal(12,2)
+  total            Decimal       @db.Decimal(12,2)
+
+  // Contact fields
+  contactName     String
+  contactEmail    String
+  contactPhone    String?
+  projectZip      String
+  userRole        QuoteUserRole
+
+  createdAt DateTime @default(now())
+}
+
+// AuthN/AuthZ
+model User {
+  id        String       @id @default(cuid())
+  email     String       @unique
+  name      String?
+  phone     String?
+  roles     UserRole[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Role {
+  id    String         @id @default(cuid())
+  name  SystemRoleName @unique
+  users UserRole[]
+}
+
+model UserRole {
+  user   User @relation(fields: [userId], references: [id])
+  userId String
+  role   Role @relation(fields: [roleId], references: [id])
+  roleId String
+
+  @@id([userId, roleId])
+}
+
+// Competitor price comparisons
+model CompetitorPriceSnapshot {
+  id           String                  @id @default(cuid())
+  competitor   String
+  capturedAt   DateTime                @default(now())
+  notes        String?
+  items        CompetitorPriceItem[]
+}
+
+model CompetitorPriceItem {
+  id          String                   @id @default(cuid())
+  snapshot    CompetitorPriceSnapshot  @relation(fields: [snapshotId], references: [id])
+  snapshotId  String
+  componentName String
+  unit        String
+  price       Decimal                  @db.Decimal(10,2)
+}
+
+// Blueprint analyses / takeoffs
+model BlueprintAnalysis {
+  id              String   @id @default(cuid())
+  quote           Quote?   @relation(fields: [quoteId], references: [id])
+  quoteId         String?
+
+  blueprintUrl    String?
+  sqFt            Int?
+  interiorDoors   Int?
+  exteriorDoors   Int?
+  windows         Int?
+  mainLivingSqFt  Int?
+  notes           String?
+
+  createdAt       DateTime @default(now())
+}
+
+// WooCommerce sync tracking
+model WooSyncState {
+  id            String         @id @default(cuid())
+  entityType    WooEntityType
+  localId       String
+  externalId    String?
+  status        WooSyncStatus  @default(PENDING)
+  lastSyncedAt  DateTime?
+  errorMessage  String?
+  payload       Json?
+
+  @@unique([entityType, localId])
+}
