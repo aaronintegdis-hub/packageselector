@@ -1,0 +1,123 @@
+name: Deploy Static UI (Blue/Green)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment (dev|staging|prod)"
+        required: true
+        default: "dev"
+        type: choice
+        options: ["dev", "staging", "prod"]
+      region:
+        description: "AWS Region"
+        required: true
+        default: "us-east-1"
+      target_color:
+        description: "Which color to activate (blue|green)"
+        required: true
+        type: choice
+        options: ["blue", "green"]
+        default: "blue"
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      TF_DIR: infra/terraform
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ inputs.region }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.8.4
+
+      - name: Terraform Init
+        working-directory: ${{ env.TF_DIR }}
+        run: terraform init -input=false
+
+      - name: Terraform Apply (ensure infra exists)
+        working-directory: ${{ env.TF_DIR }}
+        run: |
+          terraform apply -auto-approve \
+            -var "project_name=integrity-package-ui" \
+            -var "environment=${{ inputs.environment }}" \
+            -var "region=${{ inputs.region }}" \
+            -var "active_color=${{ inputs.target_color }}"
+
+      - name: Read Terraform Outputs
+        id: tf
+        working-directory: ${{ env.TF_DIR }}
+        run: |
+          echo "blue_bucket=$(terraform output -raw blue_bucket)" >> $GITHUB_OUTPUT
+          echo "green_bucket=$(terraform output -raw green_bucket)" >> $GITHUB_OUTPUT
+          echo "cf_dist_id=$(terraform output -raw cloudfront_distribution_id)" >> $GITHUB_OUTPUT
+          echo "cf_domain=$(terraform output -raw cloudfront_domain_name)" >> $GITHUB_OUTPUT
+
+      - name: Determine target bucket
+        id: target
+        run: |
+          if [ "${{ inputs.target_color }}" = "blue" ]; then
+            echo "bucket=${{ steps.tf.outputs.blue_bucket }}" >> $GITHUB_OUTPUT
+          else
+            echo "bucket=${{ steps.tf.outputs.green_bucket }}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Fetch runtime config from Secrets Manager (if present)
+        run: |
+          set +e
+          SECRET_ID="integrity-package-ui-${{ inputs.environment }}/app-config"
+          aws secretsmanager get-secret-value --secret-id "$SECRET_ID" --query 'SecretString' --output text > app-config.json 2>/dev/null
+          if [ $? -ne 0 ]; then
+            echo "No secretsmanager config found for $SECRET_ID; using sample config"
+            cp app-config.json.sample app-config.json
+          fi
+          set -e
+
+      - name: Stamp healthz.json
+        run: |
+          ts=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          sed -e "s/__BUILD_TIMESTAMP__/$ts/g" -e "s/__GIT_COMMIT__/${{ github.sha }}/g" -e "s/__ENV__/${{ inputs.environment }}/g" healthz.json > healthz.stamped.json
+
+      - name: Upload site to S3 target bucket
+        run: |
+          aws s3 cp packages2.html s3://${{ steps.target.outputs.bucket }}/ --cache-control "no-cache, no-store, must-revalidate" --content-type text/html
+          aws s3 cp app-config.json s3://${{ steps.target.outputs.bucket }}/app-config.json --cache-control "no-cache, no-store, must-revalidate" --content-type application/json
+          aws s3 cp healthz.stamped.json s3://${{ steps.target.outputs.bucket }}/healthz.json --cache-control "no-cache, no-store, must-revalidate" --content-type application/json
+
+      - name: Switch traffic to ${{ inputs.target_color }}
+        working-directory: ${{ env.TF_DIR }}
+        run: |
+          terraform apply -auto-approve \
+            -var "project_name=integrity-package-ui" \
+            -var "environment=${{ inputs.environment }}" \
+            -var "region=${{ inputs.region }}" \
+            -var "active_color=${{ inputs.target_color }}"
+
+      - name: Invalidate CloudFront cache
+        run: |
+          aws cloudfront create-invalidation --distribution-id "${{ steps.tf.outputs.cf_dist_id }}" --paths "/*"
+
+      - name: Post-deploy health check
+        run: |
+          echo "Checking https://${{ steps.tf.outputs.cf_domain }}/healthz.json"
+          curl -fsSL --retry 5 --retry-delay 3 "https://${{ steps.tf.outputs.cf_domain }}/healthz.json" | tee healthz.out.json
+
+      - name: Notify success (optional)
+        if: success() && env.SLACK_WEBHOOK != ''
+        env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+        run: |
+          curl -X POST -H 'Content-type: application/json' --data "{\"text\":\"Deployed ${{ inputs.environment }} to ${{ inputs.target_color }}. CF: https://${{ steps.tf.outputs.cf_domain }}\"}" "$SLACK_WEBHOOK"

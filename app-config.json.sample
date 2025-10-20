@@ -1,0 +1,13 @@
+{
+  "environment": "public",
+  "features": {
+    "showBackendConfigurator": false
+  },
+  "observability": {
+    "enableDebug": true,
+    "loggingEndpoint": "",
+    "errorWebhook": "",
+    "otlpExporterUrl": "",
+    "uptimeCheckUrl": ""
+  }
+}

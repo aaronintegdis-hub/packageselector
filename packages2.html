@@ -191,6 +191,175 @@
         }
 
     </style>
+    <script>
+      (function() {
+        var AppConfigDefaults = {
+          environment: 'public',
+          features: { showBackendConfigurator: false },
+          observability: {
+            enableDebug: false,
+            loggingEndpoint: '',
+            errorWebhook: '',
+            otlpExporterUrl: '',
+            uptimeCheckUrl: ''
+          }
+        };
+        function nowISO() { try { return new Date().toISOString(); } catch(e) { return '' } }
+        function uuidv4() {
+          try {
+            var u = URL.createObjectURL(new Blob());
+            var id = u.toString();
+            URL.revokeObjectURL(u);
+            return id.substring(id.lastIndexOf('/') + 1);
+          } catch(e) { return Math.random().toString(36).substring(2) + Date.now(); }
+        }
+        var sessionId = uuidv4();
+
+        function sendPayload(url, payload, useBeacon) {
+          try {
+            var body = JSON.stringify(payload);
+            if (useBeacon && navigator.sendBeacon) {
+              var blob = new Blob([body], { type: 'application/json' });
+              return navigator.sendBeacon(url, blob);
+            }
+            return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function(){/* noop */});
+          } catch(e) { /* swallow */ }
+        }
+
+        var AppLogger = (function() {
+          var buffer = [];
+          var flushInterval = null;
+          function flush() {
+            try {
+              if (!window.App || !window.App.config) return;
+              var endpoint = window.App.config.observability && window.App.config.observability.loggingEndpoint;
+              if (!endpoint || buffer.length === 0) return;
+              var events = buffer.slice(); buffer = [];
+              sendPayload(endpoint, { type: 'log_batch', events: events }, false);
+            } catch(e) { /* noop */ }
+          }
+          function scheduleFlush() {
+            if (flushInterval) return;
+            flushInterval = setInterval(flush, 5000);
+          }
+          function log(level, event, data) {
+            try {
+              var entry = {
+                ts: nowISO(),
+                level: level,
+                event: event || 'log',
+                data: data || {},
+                url: location.href,
+                ua: navigator.userAgent,
+                sessionId: sessionId
+              };
+              if (window.App && window.App.config && window.App.config.observability && window.App.config.observability.enableDebug) {
+                try { console[level === 'error' ? 'error' : 'log']('[APP]', entry); } catch(e) {}
+              }
+              buffer.push(entry);
+              scheduleFlush();
+              var webhook = window.App && window.App.config && window.App.config.observability && window.App.config.observability.errorWebhook;
+              if (webhook && (level === 'error' || level === 'fatal')) {
+                sendPayload(webhook, { type: 'alert', severity: level, event: event, entry: entry }, true);
+              }
+            } catch(e) { /* noop */ }
+          }
+          return {
+            debug: function(ev, data){ log('debug', ev, data); },
+            info: function(ev, data){ log('info', ev, data); },
+            warn: function(ev, data){ log('warn', ev, data); },
+            error: function(ev, data){ log('error', ev, data); },
+            flush: flush
+          };
+        })();
+
+        function validateConfig(obj) {
+          if (!obj || typeof obj !== 'object') return AppConfigDefaults;
+          obj.environment = (obj.environment === 'internal' || obj.environment === 'public') ? obj.environment : AppConfigDefaults.environment;
+          obj.features = obj.features && typeof obj.features === 'object' ? obj.features : {};
+          if (typeof obj.features.showBackendConfigurator !== 'boolean') obj.features.showBackendConfigurator = AppConfigDefaults.features.showBackendConfigurator;
+          obj.observability = obj.observability && typeof obj.observability === 'object' ? obj.observability : {};
+          obj.observability.enableDebug = !!obj.observability.enableDebug;
+          ['loggingEndpoint','errorWebhook','otlpExporterUrl','uptimeCheckUrl'].forEach(function(k){ if (typeof obj.observability[k] !== 'string') obj.observability[k] = AppConfigDefaults.observability[k]; });
+          return obj;
+        }
+
+        async function loadConfig() {
+          var cfg = AppConfigDefaults;
+          try {
+            var res = await fetch('/app-config.json', { cache: 'no-store' });
+            if (res.ok) {
+              var data = await res.json();
+              cfg = validateConfig(data);
+            }
+          } catch(e) { /* use defaults */ }
+          window.App = window.App || {};
+          window.App.config = cfg;
+          window.App.logger = AppLogger;
+          return cfg;
+        }
+
+        window.App = window.App || {};
+        window.AppConfigDefaults = AppConfigDefaults;
+        window.App.logger = AppLogger;
+        window.AppConfigLoadedPromise = loadConfig();
+
+        window.addEventListener('error', function(ev){
+          try {
+            var err = ev.error || {};
+            AppLogger.error('window_error', { message: ev.message, stack: err.stack || '', source: ev.filename, lineno: ev.lineno, colno: ev.colno });
+          } catch(e) {}
+        });
+        window.addEventListener('unhandledrejection', function(ev){
+          try {
+            var reason = ev.reason || {};
+            AppLogger.error('unhandled_promise_rejection', { message: reason.message || String(reason), stack: reason.stack || '' });
+          } catch(e) {}
+        });
+
+        // Simple manual tracing util compliant with W3C trace headers (ids only)
+        window.App.startSpan = function(name, attrs){
+          var start = (performance && performance.now) ? performance.now() : Date.now();
+          var traceId = (Math.random().toString(16).slice(2).padEnd(16,'0') + Math.random().toString(16).slice(2).padEnd(16,'0')).slice(0,32);
+          var spanId = Math.random().toString(16).slice(2, 10).padEnd(16,'0').slice(0,16);
+          var span = {
+            name: name,
+            startTime: start,
+            attributes: attrs || {},
+            end: function(additional){
+              var end = (performance && performance.now) ? performance.now() : Date.now();
+              var durMs = end - start;
+              AppLogger.info('trace_span', { name: name, durationMs: Math.round(durMs), attributes: Object.assign({}, attrs, additional||{}), traceId: traceId, spanId: spanId });
+            }
+          };
+          return span;
+        };
+
+        // Uptime lightweight heartbeat after config loads
+        window.AppConfigLoadedPromise.then(function(){
+          try {
+            var hb = window.App.config && window.App.config.observability && window.App.config.observability.uptimeCheckUrl;
+            if (hb && typeof hb === 'string' && hb.length > 0) {
+              setInterval(function(){ fetch(hb, { method: 'GET', cache: 'no-store', mode: 'no-cors', keepalive: true }).catch(function(){}) }, 300000);
+            }
+          } catch(e) {}
+        });
+
+        // Expose a helper to apply UI gating once DOM is ready
+        window.App.applyPhaseFeatures = function(){
+          try {
+            var showBackend = !!(window.App && window.App.config && window.App.config.features && window.App.config.features.showBackendConfigurator);
+            if (!showBackend) {
+              var backendBtn = document.querySelector('.tab-button[data-tab="backendTabContent"]');
+              if (backendBtn) backendBtn.style.display = 'none';
+              var backendContent = document.getElementById('backendTabContent');
+              if (backendContent) backendContent.style.display = 'none';
+            }
+          } catch(e) { /* noop */ }
+        };
+
+      })();
+    </script>
 </head>
 <body>
     <h1 class="page-main-title">Integrity Package Management</h1>
@@ -355,6 +524,17 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    var pageInitSpan = (window.App && window.App.startSpan) ? window.App.startSpan('page_init', { path: location.pathname }) : null;
+    try { if (window.App && window.App.logger) window.App.logger.info('page_dom_content_loaded', { path: location.pathname }); } catch(e) {}
+
+    // Ensure config-based UI gating is applied as soon as available
+    try {
+        if (window.App && window.AppConfigLoadedPromise) {
+            window.AppConfigLoadedPromise.then(function(){ if (window.App && window.App.applyPhaseFeatures) window.App.applyPhaseFeatures(); });
+        } else if (window.App && window.App.applyPhaseFeatures) {
+            window.App.applyPhaseFeatures();
+        }
+    } catch(e) { /* no-op */ }
 
     // --- SHARED DATA MODEL (Backend tool will modify this directly) ---
     let sharedPackageData = {
@@ -782,6 +962,8 @@ document.addEventListener('DOMContentLoaded', function () {
     [irpContactName, irpContactEmail, irpProjectZip].forEach(input => input.addEventListener('input', irpUpdateNavigationButtons));
 
     irpNextBtn.addEventListener('click', () => {
+        const clickSpan = (window.App && window.App.startSpan) ? window.App.startSpan('irp_next_click', { currentStep: irpCurrentStep }) : null;
+        try { if (window.App && window.App.logger) window.App.logger.info('irp_next_click', { currentStep: irpCurrentStep }); } catch(e) {}
         if (irpCurrentStep < irpTotalSteps -1) { 
             irpShowStep(irpCurrentStep + 1);
         } else if (irpCurrentStep === irpTotalSteps - 1) { 
@@ -794,6 +976,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 irpSubmitFormData(); 
             } else { alert("Please fill in all required fields correctly (Name, Email, ZIP)."); }
         }
+        try { if (clickSpan && clickSpan.end) clickSpan.end({ afterStep: irpCurrentStep }); } catch(e) {}
     });
     irpPrevBtn.addEventListener('click', () => { if (irpCurrentStep > 0) irpShowStep(irpCurrentStep - 1); });
 
@@ -854,8 +1037,16 @@ document.addEventListener('DOMContentLoaded', function () {
     function irpSubmitFormData() { 
         irpFormResponseMessage.textContent = ''; irpFormResponseMessage.className = '';
         const formDataToSubmit = { name: irpSelections.contactName, email: irpSelections.contactEmail, phone: irpSelections.contactPhone, zip: irpSelections.projectZip, role: irpSelections.userRole, packageStyle: irpSelections.style, packageTier: irpSelections.tier, hardwareFinish: irpSelections.hardwareFinish, numInteriorDoors: irpSelections.interiorDoors, numExteriorDoors: irpSelections.exteriorDoors, sqFt: irpSelections.sqFt, includeInstallation: irpSelections.includeInstallation, windows: irpSelections.windows, mainLivingSqFt: irpSelections.mainLivingSqFt };
+        const submitSpan = (window.App && window.App.startSpan) ? window.App.startSpan('irp_submit_estimate', { style: irpSelections.style, tier: irpSelections.tier }) : null;
+        try { if (window.App && window.App.logger) window.App.logger.info('irp_submit_attempt', formDataToSubmit); } catch(e) {}
         console.log("Submitting Frontend Form Data (simulated):", formDataToSubmit);
-        setTimeout(() => { irpFormResponseMessage.textContent = "Thank you! Your estimate summary has been sent to " + irpSelections.contactEmail + ". We'll be in touch soon!"; irpFormResponseMessage.classList.add('success'); irpPrevBtn.style.display = 'none'; }, 1000);
+        setTimeout(() => { 
+            irpFormResponseMessage.textContent = "Thank you! Your estimate summary has been sent to " + irpSelections.contactEmail + ". We'll be in touch soon!"; 
+            irpFormResponseMessage.classList.add('success'); 
+            irpPrevBtn.style.display = 'none'; 
+            try { if (window.App && window.App.logger) window.App.logger.info('irp_submit_success', { email: irpSelections.contactEmail }); } catch(e) {}
+            try { if (submitSpan && submitSpan.end) submitSpan.end({ result: 'success' }); } catch(e) {}
+        }, 1000);
     }
     
     // Test Data Buttons for Frontend
@@ -899,6 +1090,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     initializeBothTools();
+
+    try { if (pageInitSpan && pageInitSpan.end) pageInitSpan.end(); } catch(e) {}
 
 });
 </script>
