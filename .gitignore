@@ -1,0 +1,38 @@
+# Node
+node_modules/
+.npm/
+.pnpm-store/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.logs/
+
+# Env files
+.env
+.env.local
+.env.*.local
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+
+# Docker
+infra/*.env
+infra/.env
+**/docker-data/
+
+# Coverage
+coverage/
+
+# Build outputs
+build/
+dist/
+.out/
+.next/

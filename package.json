@@ -1,0 +1,18 @@
+{
+  "name": "integrity-estimator-local",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Local dev bootstrap for Integrity Pro-Ready estimator (static demo).",
+  "engines": {
+    "node": ">=18"
+  },
+  "packageManager": "pnpm@9.10.0",
+  "scripts": {
+    "setup": "bash scripts/setup-local.sh",
+    "dev": "bash scripts/dev.sh",
+    "db:migrate": "bash scripts/db.sh migrate",
+    "db:seed": "bash scripts/db.sh seed",
+    "infra:up": "docker compose -p localstack -f infra/docker-compose.yml up -d",
+    "infra:down": "docker compose -p localstack -f infra/docker-compose.yml down -v"
+  }
+}
