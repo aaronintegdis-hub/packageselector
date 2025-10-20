@@ -118,17 +118,10 @@
         @keyframes irp-fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
         .irp-step-title { font-size: 1.25rem; font-weight: 700; margin-bottom: 10px; color:var(--color-primary); }
         .irp-step-instruction { font-size: 0.9rem; color: var(--color-text-muted); margin-bottom: 20px; }
-        
         .irp-style-visuals { display: flex; justify-content: space-around; gap: 15px; margin-bottom: 20px; }
-        .irp-style-visual-item { text-align: center; flex: 1; max-width: 30%; /* Ensure they don't get too wide */ }
-        .irp-style-visual-item img {
-            max-width: 100%; height: auto; max-height: 200px; /* Control height */
-            border: 1px solid var(--color-border); border-radius: 6px;
-            margin-bottom: 8px; object-fit: contain; /* Ensure image fits nicely */
-            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-        }
+        .irp-style-visual-item { text-align: center; flex: 1; max-width: 30%; }
+        .irp-style-visual-item img { max-width: 100%; height: auto; max-height: 200px; border: 1px solid var(--color-border); border-radius: 6px; margin-bottom: 8px; object-fit: contain; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
         .irp-style-visual-item p { font-size: 0.8rem; font-weight: 500; color: var(--color-text-muted); }
-
         .irp-options-grid { display: grid; gap: 15px; }
         .irp-option-card { background-color: var(--color-surface); border: 2px solid var(--color-border); border-radius: 8px; padding: 18px; text-align: center; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
         .irp-option-card:hover { border-color: var(--color-primary); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
@@ -159,14 +152,26 @@
         #irpFormResponseMessage { margin-top: 12px; padding: 8px; border-radius: 6px; text-align: center; font-size: 0.85rem; }
         #irpFormResponseMessage.success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
         #irpFormResponseMessage.error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
-        .irp-test-data-buttons { margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; /* Center buttons */ }
-        .irp-test-data-buttons button { 
-            background-color: #e0e6e9; color: var(--color-text); font-size: 0.8rem;
-            padding: 7px 12px; border: 1px solid #c5ced4; border-radius: 15px; cursor: pointer;
-            font-weight: 500;
-        }
+        .irp-test-data-buttons { margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+        .irp-test-data-buttons button { background-color: #e0e6e9; color: var(--color-text); font-size: 0.8rem; padding: 7px 12px; border: 1px solid #c5ced4; border-radius: 15px; cursor: pointer; font-weight: 500; }
         .irp-test-data-buttons button:hover { background-color: #d0d8dc; }
 
+        /* Quotes Dashboard */
+        .quotes-dashboard { display: flex; flex-direction: column; gap: 15px; }
+        .quotes-dashboard .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .quotes-dashboard .dashboard-body { display: flex; gap: 20px; }
+        .quotes-dashboard .quotes-list { flex: 2; overflow: auto; }
+        .quotes-dashboard table { width: 100%; border-collapse: collapse; }
+        .quotes-dashboard th, .quotes-dashboard td { border-bottom: 1px solid var(--color-border); padding: 8px 10px; font-size: 0.9rem; text-align: left; }
+        .quotes-dashboard tr:hover { background: #fafafa; cursor: pointer; }
+        .quotes-dashboard .quote-detail { flex: 1; border-left: 1px solid var(--color-border); padding-left: 15px; }
+        .quote-detail .field { margin-bottom: 10px; }
+        .quote-detail .field label { display: block; font-weight: 500; margin-bottom: 4px; }
+        .quote-detail .field input, .quote-detail .field select, .quote-detail .field textarea { width: 100%; padding: 7px 10px; border: 1px solid var(--color-border); border-radius: 6px; font-size: 0.9rem; }
+        .quote-detail .versions { margin-top: 10px; max-height: 200px; overflow: auto; border: 1px solid var(--color-border); border-radius:6px; padding:8px; background:#f8fafb;}
+        .integration-results { margin-top: 10px; font-family: monospace; font-size: 0.85rem; white-space: pre-wrap; background:#f8f9fa; border:1px solid var(--color-border); border-radius:6px; padding:10px;}
+        .irp-actions { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+        .public-banner { display:none; margin:10px 0; padding:10px; border:1px dashed var(--color-primary); color:var(--color-text); background:#eaf5ff; text-align:center; border-radius:6px; }
 
         @media (max-width: 1200px) { 
             .configurator-container { flex-direction: column; }
@@ -175,17 +180,19 @@
             }
             .controls-panel { border-bottom: 1px solid var(--color-border); padding-bottom: 20px; }
             .specs-panel { border-bottom: 1px solid var(--color-border); padding-bottom: 20px; }
+            .quotes-dashboard .dashboard-body { flex-direction: column; }
+            .quotes-dashboard .quote-detail { border-left: none; padding-left: 0; }
         }
-        @media (max-width: 768px) { /* Adjusted from 600px for better stacking of door visuals */
-             .irp-style-visuals { flex-direction: column; align-items: center;}
-             .irp-style-visual-item { max-width: 60%; margin-bottom: 15px;} /* Allow visuals to be a bit larger when stacked */
+        @media (max-width: 768px) {
+            .irp-style-visuals { flex-direction: column; align-items: center;}
+            .irp-style-visual-item { max-width: 60%; margin-bottom: 15px;}
         }
         @media (max-width: 600px) {
             .irp-options-grid.three-cols, .irp-options-grid.swatches { grid-template-columns: 1fr; }
             .irp-header { padding: 20px; flex-direction: column; gap:10px; }
             .irp-logo { max-height: 40px; }
             .irp-header-text h1 { font-size: 1.4rem; }
-             .irp-header-text p { font-size: 0.9rem; }
+            .irp-header-text p { font-size: 0.9rem; }
             .irp-step { padding: 20px; }
             .irp-progress-bar { margin-left: 20px; margin-right: 20px;}
         }
@@ -198,6 +205,7 @@
     <div class="tab-navigation">
         <button class="tab-button active" data-tab="frontendTabContent">Frontend - Quoting Tool</button>
         <button class="tab-button" data-tab="backendTabContent">Backend - Pricing Adjuster</button>
+        <button class="tab-button" data-tab="quotesDashboardTabContent">Quotes Dashboard</button>
     </div>
 
     <!-- Frontend Tab Content (Integrity Pro-Ready Packages) -->
@@ -302,6 +310,7 @@
                 </div>
                 <div class="irp-step" id="irpStep7"> <!-- Estimate Display -->
                     <h2 class="irp-step-title">Your Integrity Pro-Ready Package Estimate</h2>
+                    <div id="publicPreviewBanner" class="public-banner">Public Preview - Read Only</div>
                     <div class="irp-estimate-summary" id="irpEstimateSummary">
                         <h4>Estimate Details:</h4>
                         <p><span>Selected Package:</span> <strong id="summaryPackage">N/A</strong></p>
@@ -310,6 +319,13 @@
                         <p id="summaryInstallP" style="display:none;"><span>Est. Installation:</span> <strong id="summaryInstallPrice">$0.00</strong></p>
                         <p><span>Est. NWA Sales Tax (9.75%):</span> <strong id="summarySalesTax">$0.00</strong></p>
                         <p class="irp-estimate-total"><span>Estimated Total:</span> <strong id="summaryTotalPrice">$0.00</strong></p>
+                    </div>
+                    <div class="irp-actions">
+                        <button type="button" class="irp-btn irp-btn-primary" id="saveQuoteBtn">Save Quote</button>
+                        <button type="button" class="irp-btn irp-btn-secondary" id="exportCsvBtn">Export CSV</button>
+                        <button type="button" class="irp-btn irp-btn-secondary" id="exportPdfBtn">Export PDF</button>
+                        <button type="button" class="irp-btn irp-btn-secondary" id="shareQuoteBtn">Share Link</button>
+                        <button type="button" class="irp-btn irp-btn-secondary" id="emailQuoteBtn">Email Quote</button>
                     </div>
                     <p class="irp-disclaimer">This is a preliminary estimate. Actual pricing requires a detailed project take-off. Prices subject to change.</p>
                     <div id="irpFormResponseMessage"></div>
@@ -353,6 +369,50 @@
         </div>
     </div>
 
+    <!-- Quotes Dashboard Tab Content -->
+    <div id="quotesDashboardTabContent" class="tab-content">
+        <div class="quotes-dashboard">
+            <div class="filters">
+                <input type="text" id="quoteSearchInput" placeholder="Search by name or email" />
+                <select id="quoteStatusFilter">
+                    <option value="">All Statuses</option>
+                    <option value="draft">Draft</option>
+                    <option value="sent">Sent</option>
+                    <option value="viewed">Viewed</option>
+                    <option value="accepted">Accepted</option>
+                    <option value="declined">Declined</option>
+                    <option value="expired">Expired</option>
+                </select>
+                <button type="button" id="createFromCurrentBtn" class="irp-btn irp-btn-secondary">Save Current Estimate</button>
+                <button type="button" id="refreshQuotesBtn" class="irp-btn irp-btn-secondary">Refresh</button>
+                <button type="button" id="runIntegrationTestsBtn" class="irp-btn irp-btn-secondary">Run Integration Tests</button>
+            </div>
+            <div class="dashboard-body">
+                <div class="quotes-list">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Ref</th>
+                                <th>Customer</th>
+                                <th>Email</th>
+                                <th>Package</th>
+                                <th>Total</th>
+                                <th>Status</th>
+                                <th>Updated</th>
+                            </tr>
+                        </thead>
+                        <tbody id="quotesTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="quote-detail" id="quoteDetailPane">
+                    <h3>Quote Detail</h3>
+                    <div id="quoteDetailContent" class="quote-detail-content">Select a quote from the table to view details and edit.</div>
+                </div>
+            </div>
+            <div class="integration-results" id="integrationTestResults"></div>
+        </div>
+    </div>
+
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
@@ -377,6 +437,27 @@ document.addEventListener('DOMContentLoaded', function () {
     // Backend tool uses a deep copy so its granular display isn't overwritten by frontend's simpler componentPrice model
     let backendDisplayPackageData = JSON.parse(JSON.stringify(sharedPackageData));
 
+    // --- FEATURE FLAGS ---
+    const FEATURE_FLAGS = {
+        publicSharingEnabled: true,
+        publicPreviewRequiresToken: true,
+        exportsEnabled: true,
+        emailEnabled: true
+    };
+
+    // --- UTILITIES & STORAGE HELPERS ---
+    const STORAGE_KEYS = { QUOTES: 'quotes_db', JOBS: 'email_jobs_db' };
+    const nowISO = () => new Date().toISOString();
+    const pad = (n) => String(n).padStart(2,'0');
+    const formatShort = (d) => { const dt = new Date(d); return `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`; };
+    const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0, v = c === 'x' ? r : (r&0x3|0x8); return v.toString(16); });
+    const randomToken = () => Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    const generateRef = () => { const d=new Date(); return `Q-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${Math.random().toString(36).slice(2,6).toUpperCase()}`; };
+    const copyToClipboard = async (text) => { try { await navigator.clipboard.writeText(text); return true; } catch(e) { const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); return true; } };
+    const loadQuotes = () => { try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.QUOTES) || '[]'); } catch(e){ return []; } };
+    const saveQuotes = (quotes) => localStorage.setItem(STORAGE_KEYS.QUOTES, JSON.stringify(quotes));
+    const loadJobs = () => { try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.JOBS) || '[]'); } catch(e){ return []; } };
+    const saveJobs = (jobs) => localStorage.setItem(STORAGE_KEYS.JOBS, JSON.stringify(jobs));
 
     // --- TAB SWITCHING LOGIC ---
     const tabButtons = document.querySelectorAll('.tab-button');
@@ -393,7 +474,9 @@ document.addEventListener('DOMContentLoaded', function () {
             if (targetTab === 'frontendTabContent') {
                 irpCalculateAndDisplayFinalEstimate(); 
             } else if (targetTab === 'backendTabContent') {
-                backendPopulateGranularControls(); // Refresh backend view with current sharedPackageData
+                backendPopulateGranularControls();
+            } else if (targetTab === 'quotesDashboardTabContent') {
+                renderQuotesTable();
             }
         });
     });
@@ -413,17 +496,11 @@ document.addEventListener('DOMContentLoaded', function () {
     function backendPopulateGranularControls() {
         backendGranularControlsList.innerHTML = '';
         const tierName = backendTierMap[backendMasterTierSlider.value];
-        // Use sharedPackageData to get the *actual current prices* to display
         const componentsToDisplay = sharedPackageData[backendCurrentStyle]?.[tierName]?.components || {};
-        
-        // Iterate over the keys (component IDs) of the components object
         for (const compId in componentsToDisplay) {
             if (Object.hasOwnProperty.call(componentsToDisplay, compId)) {
-                const comp = componentsToDisplay[compId]; // This is the object with name, unit, price, etc.
-                
-                // Use the price from sharedPackageData as the display price
+                const comp = componentsToDisplay[compId];
                 const displayPrice = comp.price; 
-                
                 let minSliderPrice = (comp.price * 0.7).toFixed(2);
                 let maxSliderPrice = (comp.price * 1.3).toFixed(2);
                 if (parseFloat(minSliderPrice) >= parseFloat(maxSliderPrice) || comp.price === 0) {
@@ -435,8 +512,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 const itemDiv = document.createElement('div');
                 itemDiv.className = 'granular-item';
-                const numberInputId = `backend_${compId}_price_input`; // Use compId for uniqueness
-                const rangeSliderId = `backend_${compId}_price_slider`; // Use compId
+                const numberInputId = `backend_${compId}_price_input`;
+                const rangeSliderId = `backend_${compId}_price_slider`;
                 itemDiv.innerHTML = `
                     <label for="${numberInputId}" title="${comp.name} (${comp.unit})">${comp.name}</label>
                     <div class="price-input-group">
@@ -479,7 +556,7 @@ document.addEventListener('DOMContentLoaded', function () {
             event.target.value = newPrice.toFixed(2);
         }
         
-        if(componentRef) componentRef.price = newPrice; // Update SHARED data model
+        if(componentRef) componentRef.price = newPrice;
         const slider = document.getElementById(`backend_${compId}_price_slider`);
         if (slider) slider.value = newPrice;
         backendCalculateAndDisplayEstimate();
@@ -492,7 +569,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const newPrice = parseFloat(event.target.value);
 
         const componentRef = sharedPackageData[style]?.[tier]?.components[compId];
-        if(componentRef) componentRef.price = newPrice; // Update SHARED data model
+        if(componentRef) componentRef.price = newPrice;
         document.getElementById(`backend_${compId}_price_input`).value = newPrice.toFixed(2);
         backendCalculateAndDisplayEstimate();
     }
@@ -534,7 +611,6 @@ document.addEventListener('DOMContentLoaded', function () {
             if (numberId.startsWith("backendInstall")) {
                  const key = numberId.replace("backendInstall","").replace("Input","").toLowerCase();
                  if(sharedPackageData[backendCurrentStyle]?.[tierName]?.installation) {
-                    // Ensure the key matches the structure (intDoor, extDoor, trimLF)
                     const installKey = key.charAt(0).toLowerCase() + key.slice(1);
                     if (installKey === "intdoor") sharedPackageData[backendCurrentStyle][tierName].installation.intDoor = val;
                     else if (installKey === "extdoor") sharedPackageData[backendCurrentStyle][tierName].installation.extDoor = val;
@@ -576,7 +652,7 @@ document.addEventListener('DOMContentLoaded', function () {
         for (const compId in componentsObject) {
             if (Object.hasOwnProperty.call(componentsObject, compId)) {
                 const comp = componentsObject[compId];
-                const currentPrice = comp.price; // Price comes directly from (potentially modified) sharedPackageData
+                const currentPrice = comp.price; 
                 let quantity = 0;
                 switch (comp.type) {
                     case 'interiorDoor': quantity = numIntDoors; break;
@@ -606,7 +682,7 @@ document.addEventListener('DOMContentLoaded', function () {
         let totalEstimate = materialSubtotal;
         if (backendIncludeInstallationCheckbox.checked) {
             const installRates = sharedPackageData[backendCurrentStyle]?.[tierName]?.installation || {};
-            const installInt = installRates.intDoor || 0; // Use updated values from sharedPackageData
+            const installInt = installRates.intDoor || 0;
             const installExt = installRates.extDoor || 0;
             const installTrim = installRates.trimLF || 0;
             
@@ -701,7 +777,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
     
-    // Handle clicks on style images AND buttons for IRP
     document.querySelectorAll('#irpStep1 .irp-style-visual-item, #irpStep1 .irp-option-card').forEach(element => {
         element.addEventListener('click', () => {
             const style = element.dataset.style;
@@ -713,7 +788,6 @@ document.addEventListener('DOMContentLoaded', function () {
             irpNextBtn.disabled = false;
         });
     });
-
 
     irpTierSelector.addEventListener('click', (e) => {
         const card = e.target.closest('.irp-option-card');
@@ -763,9 +837,9 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     
     [irpInteriorDoorsInput, irpExteriorDoorsInput, irpSqFtInput, irpWindowsInput, irpMainLivingSqFtInput].forEach(input => {
-        input.addEventListener('input', (e) => { // Changed to 'input' for live updates
+        input.addEventListener('input', (e) => {
             const key = e.target.name || e.target.id.replace('irp','').charAt(0).toLowerCase() + e.target.id.replace('irp','').slice(1);
-            if (irpSelections.hasOwnProperty(key)) { // Ensure key exists before assigning
+            if (irpSelections.hasOwnProperty(key)) {
                  irpSelections[key] = e.target.type === 'number' ? parseFloat(e.target.value) : e.target.value;
             } else {
                 console.warn("IRP Selections missing key for input:", e.target.id, "Generated key:", key);
@@ -797,12 +871,52 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     irpPrevBtn.addEventListener('click', () => { if (irpCurrentStep > 0) irpShowStep(irpCurrentStep - 1); });
 
+    function computeEstimateFromSelections(sel) {
+        if (!sel.style || !sel.tier) return { materialSubtotal: 0, installCost: 0, salesTaxAmount: 0, total: 0 };
+        const packageInfo = sharedPackageData[sel.style]?.[sel.tier];
+        if (!packageInfo) return { materialSubtotal: 0, installCost: 0, salesTaxAmount: 0, total: 0 };
+        const components = packageInfo.components; 
+        const numIntDoors = parseInt(sel.interiorDoors) || 0;
+        const numExtDoors = parseInt(sel.exteriorDoors) || 0;
+        const sqFt = parseFloat(sel.sqFt) || 0;
+        const numWindows = parseInt(sel.windows) || 0;
+        const mainLivingSqFt = parseFloat(sel.mainLivingSqFt) || (sqFt * 0.35);
+        const includeInstall = !!sel.includeInstallation;
+        const NWA_SALES_TAX_RATE = 0.0975; 
+        const WASTE_FACTOR = 0.10; 
+
+        let materialSubtotal = 0;
+        materialSubtotal += (components.int_door_trad_ess?.price || components.int_door_mod_ess?.price || components.int_door_shake_ess?.price || 0) * numIntDoors;
+        materialSubtotal += (components.ext_door_trad_ess?.price || components.ext_door_mod_ess?.price || components.ext_door_shake_ess?.price || 0) * numExtDoors;
+        let totalBaseLF = sqFt * 1.0 * (1 + WASTE_FACTOR);
+        let totalCasingLF = ((numIntDoors * 17) + (numExtDoors * 20) + (numWindows * 17)) * (1 + WASTE_FACTOR);
+        materialSubtotal += (components.base_trad_ess?.price || components.base_mod_ess?.price || components.base_shake_ess?.price || 0) * totalBaseLF;
+        materialSubtotal += (components.case_trad_ess?.price || components.case_mod_ess?.price || components.case_shake_ess?.price || 0) * totalCasingLF;
+        let totalCrownLF = 0;
+        const crownPrice = components.crown_trad_sel?.price || components.crown_mod_sel?.price || components.crown_shake_sel?.price || 0;
+        if (crownPrice > 0 && (sel.tier === "Premium" || (sel.tier === "Select" && crownPrice > 0))) {
+            totalCrownLF = Math.max(0, (4 * Math.sqrt(mainLivingSqFt)) * 1.2) * (1 + WASTE_FACTOR);
+            materialSubtotal += crownPrice * totalCrownLF;
+        }
+        materialSubtotal += (components.hardware_trad_ess?.price || components.hardware_mod_ess?.price || components.hardware_shake_ess?.price || 0) * (numIntDoors + numExtDoors);
+        let total = materialSubtotal;
+        let installCost = 0;
+        if (includeInstall) {
+            const installRates = packageInfo.installation;
+            installCost += (installRates.intDoor || 0) * numIntDoors;
+            installCost += (installRates.extDoor || 0) * numExtDoors;
+            installCost += (installRates.trimLF || 0) * (totalBaseLF + totalCasingLF + totalCrownLF);
+            total += installCost;
+        }
+        const salesTaxAmount = total * NWA_SALES_TAX_RATE;
+        total += salesTaxAmount;
+        return { materialSubtotal, installCost, salesTaxAmount, total: total };
+    }
+
     function irpCalculateAndDisplayFinalEstimate() {
         if (!irpSelections.style || !irpSelections.tier) { summaryTotalPriceEl.textContent = "$ --.--"; return; }
-        
         const packageInfo = sharedPackageData[irpSelections.style]?.[irpSelections.tier];
         if (!packageInfo) { summaryTotalPriceEl.textContent = "$ Error"; return; }
-
         const components = packageInfo.components; 
         const numIntDoors = parseInt(irpSelections.interiorDoors) || 0;
         const numExtDoors = parseInt(irpSelections.exteriorDoors) || 0;
@@ -814,16 +928,14 @@ document.addEventListener('DOMContentLoaded', function () {
         const WASTE_FACTOR = 0.10; 
 
         let materialSubtotal = 0;
-        materialSubtotal += (components.int_door_trad_ess?.price || components.int_door_mod_ess?.price || components.int_door_shake_ess?.price || 0) * numIntDoors; // Example, needs to be dynamic based on actual component ID in package
+        materialSubtotal += (components.int_door_trad_ess?.price || components.int_door_mod_ess?.price || components.int_door_shake_ess?.price || 0) * numIntDoors;
         materialSubtotal += (components.ext_door_trad_ess?.price || components.ext_door_mod_ess?.price || components.ext_door_shake_ess?.price || 0) * numExtDoors;
-        
         let totalBaseLF = sqFt * 1.0 * (1 + WASTE_FACTOR);
         let totalCasingLF = ((numIntDoors * 17) + (numExtDoors * 20) + (numWindows * 17)) * (1 + WASTE_FACTOR);
         materialSubtotal += (components.base_trad_ess?.price || components.base_mod_ess?.price || components.base_shake_ess?.price || 0) * totalBaseLF;
         materialSubtotal += (components.case_trad_ess?.price || components.case_mod_ess?.price || components.case_shake_ess?.price || 0) * totalCasingLF;
-
         let totalCrownLF = 0;
-        const crownPrice = components.crown_trad_sel?.price || components.crown_mod_sel?.price || components.crown_shake_sel?.price || 0; // Example
+        const crownPrice = components.crown_trad_sel?.price || components.crown_mod_sel?.price || components.crown_shake_sel?.price || 0;
         if (crownPrice > 0 && (irpSelections.tier === "Premium" || (irpSelections.tier === "Select" && crownPrice > 0))) {
             totalCrownLF = Math.max(0, (4 * Math.sqrt(mainLivingSqFt)) * 1.2) * (1 + WASTE_FACTOR);
             materialSubtotal += crownPrice * totalCrownLF;
@@ -875,6 +987,372 @@ document.addEventListener('DOMContentLoaded', function () {
         irpUpdateNavigationButtons(); 
     });
 
+    // --- QUOTE & EMAIL SERVICES ---
+    const QuoteService = {
+        list(filters={}) {
+            let q = loadQuotes();
+            if (filters.search) {
+                const s = filters.search.toLowerCase();
+                q = q.filter(x => (x.selections?.contactName||'').toLowerCase().includes(s) || (x.selections?.contactEmail||'').toLowerCase().includes(s) || (x.ref||'').toLowerCase().includes(s));
+            }
+            if (filters.status) q = q.filter(x => x.status === filters.status);
+            q.sort((a,b) => (b.updated_at||'').localeCompare(a.updated_at||''));
+            return q;
+        },
+        get(id) {
+            return loadQuotes().find(x => x.id === id) || null;
+        },
+        createFromSelections(selections, createdBy) {
+            const id = uuid();
+            const ref = generateRef();
+            const summary = computeEstimateFromSelections(selections);
+            const now = nowISO();
+            const quote = { id, ref, selections: {...selections}, summary, status: 'draft', versions: [ { number: 1, timestamp: now, summary, note: 'Created' } ], created_at: now, updated_at: now, created_by: createdBy || selections.contactEmail || 'anonymous', last_viewed: now, times_viewed: 0, shareToken: randomToken() };
+            const all = loadQuotes();
+            all.push(quote);
+            saveQuotes(all);
+            return quote;
+        },
+        update(id, updates={}) {
+            const all = loadQuotes();
+            const idx = all.findIndex(x => x.id === id);
+            if (idx === -1) return null;
+            const q = all[idx];
+            if (updates.selections) {
+                q.selections = { ...q.selections, ...updates.selections };
+                const summary = computeEstimateFromSelections(q.selections);
+                q.summary = summary;
+                const nextVer = (q.versions?.length || 0) + 1;
+                q.versions = q.versions || [];
+                q.versions.push({ number: nextVer, timestamp: nowISO(), summary, note: updates.note || 'Updated' });
+            }
+            if (updates.status) q.status = updates.status;
+            q.updated_at = nowISO();
+            all[idx] = q;
+            saveQuotes(all);
+            return q;
+        },
+        setStatus(id, status) {
+            return this.update(id, { status, note: `Status -> ${status}` });
+        },
+        delete(id) {
+            let all = loadQuotes();
+            all = all.filter(x => x.id !== id);
+            saveQuotes(all);
+            return true;
+        },
+        markViewed(id) {
+            const all = loadQuotes();
+            const idx = all.findIndex(x => x.id === id);
+            if (idx === -1) return;
+            const q = all[idx];
+            q.last_viewed = nowISO();
+            q.times_viewed = (q.times_viewed||0) + 1;
+            if (q.status === 'sent') q.status = 'viewed';
+            q.updated_at = nowISO();
+            all[idx] = q;
+            saveQuotes(all);
+        },
+        ensureShareToken(id) {
+            const all = loadQuotes();
+            const idx = all.findIndex(x => x.id === id);
+            if (idx === -1) return null;
+            const q = all[idx];
+            if (!q.shareToken) q.shareToken = randomToken();
+            all[idx] = q; saveQuotes(all); return q;
+        },
+        buildCSV(quote) {
+            const fields = ['id','ref','status','created_by','created_at','updated_at','last_viewed','times_viewed','contactName','contactEmail','contactPhone','style','tier','hardwareFinish','interiorDoors','exteriorDoors','sqFt','windows','mainLivingSqFt','includeInstallation','materialSubtotal','installCost','salesTaxAmount','total'];
+            const s = quote.selections || {};
+            const sum = quote.summary || {};
+            const vals = [quote.id, quote.ref, quote.status, quote.created_by, quote.created_at, quote.updated_at, quote.last_viewed||'', quote.times_viewed||0, s.contactName||'', s.contactEmail||'', s.contactPhone||'', s.style||'', s.tier||'', s.hardwareFinish||'', s.interiorDoors||0, s.exteriorDoors||0, s.sqFt||0, s.windows||0, s.mainLivingSqFt||0, s.includeInstallation? 'yes':'no', sum.materialSubtotal||0, sum.installCost||0, sum.salesTaxAmount||0, sum.total||0 ];
+            const esc = (v) => '"'+String(v).replace(/"/g,'""')+'"';
+            return fields.join(',') + "\n" + vals.map(esc).join(',') + "\n";
+        },
+        exportCSV(quote, download=true) {
+            const csv = this.buildCSV(quote);
+            if (download) {
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = `${quote.ref}.csv`; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+            }
+            return csv;
+        },
+        buildQuoteHTML(quote) {
+            const s = quote.selections || {}; const sum = quote.summary || {};
+            return `<!DOCTYPE html><html><head><meta charset='utf-8'><title>${quote.ref} - Quote</title><style>body{font-family:DM Sans,Arial,sans-serif;padding:24px;color:#2c3e50}h1{margin:0 0 4px 0}h2{margin:18px 0 8px 0;color:#3498db}.box{border:1px solid #bdc3c7;border-radius:8px;padding:12px;margin:8px 0;background:#fafafa}.row{display:flex;justify-content:space-between;margin:6px 0}.total{font-size:22px;color:#2ecc71;font-weight:700;text-align:right}</style></head><body>
+                <h1>Integrity Quote</h1>
+                <div>Ref: <strong>${quote.ref}</strong> • Status: <strong>${quote.status}</strong> • Updated: ${formatShort(quote.updated_at)}</div>
+                <h2>Customer</h2>
+                <div class='box'>
+                  <div class='row'><div>Name</div><div><strong>${s.contactName||''}</strong></div></div>
+                  <div class='row'><div>Email</div><div><strong>${s.contactEmail||''}</strong></div></div>
+                  <div class='row'><div>Phone</div><div><strong>${s.contactPhone||''}</strong></div></div>
+                </div>
+                <h2>Package</h2>
+                <div class='box'>
+                  <div class='row'><div>Style/Tier</div><div><strong>${s.style} - ${s.tier}</strong></div></div>
+                  <div class='row'><div>Hardware</div><div><strong>${(s.hardwareFinish||'').replace('_',' ')}</strong></div></div>
+                  <div class='row'><div>Doors (Int/Ext)</div><div><strong>${s.interiorDoors}/${s.exteriorDoors}</strong></div></div>
+                  <div class='row'><div>Sq Ft / Windows</div><div><strong>${s.sqFt} / ${s.windows}</strong></div></div>
+                  <div class='row'><div>Include Install</div><div><strong>${s.includeInstallation? 'Yes':'No'}</strong></div></div>
+                </div>
+                <h2>Estimate</h2>
+                <div class='box'>
+                  <div class='row'><div>Material</div><div><strong>$${(sum.materialSubtotal||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong></div></div>
+                  ${s.includeInstallation? `<div class='row'><div>Installation</div><div><strong>$${(sum.installCost||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong></div></div>`: ''}
+                  <div class='row'><div>Sales Tax</div><div><strong>$${(sum.salesTaxAmount||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong></div></div>
+                  <div class='total'>Estimated Total: $${(sum.total||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+                </div>
+            </body></html>`;
+        },
+        exportPDF(quote) {
+            const html = this.buildQuoteHTML(quote);
+            const w = window.open('', '_blank');
+            if (!w) { alert('Popup blocked. Please allow popups to export PDF.'); return; }
+            w.document.open();
+            w.document.write(html + "<script>window.onload=function(){setTimeout(()=>{window.print();},200);};<\/script>");
+            w.document.close();
+            return w;
+        },
+        shareLink(quote) {
+            const q = QuoteService.ensureShareToken(quote.id) || quote;
+            const base = window.location.origin + window.location.pathname;
+            let url = `${base}?quoteId=${quote.id}&preview=1`;
+            if (FEATURE_FLAGS.publicPreviewRequiresToken) url += `&token=${q.shareToken}`;
+            return url;
+        }
+    };
+
+    const EmailJobService = {
+        queueEmail(quoteId, to) {
+            if (!FEATURE_FLAGS.emailEnabled) { alert('Email is disabled by feature flags'); return null; }
+            const id = uuid();
+            const job = { id, quoteId, to, status: 'queued', created_at: nowISO(), updated_at: nowISO() };
+            const jobs = loadJobs(); jobs.push(job); saveJobs(jobs);
+            // Simulate async delivery
+            setTimeout(() => {
+                const js = loadJobs();
+                const idx = js.findIndex(j => j.id === id);
+                if (idx !== -1) {
+                    js[idx].status = 'sent';
+                    js[idx].updated_at = nowISO();
+                    saveJobs(js);
+                    const q = QuoteService.get(quoteId);
+                    if (q) { QuoteService.setStatus(quoteId, 'sent'); }
+                }
+            }, 1200);
+            return job;
+        },
+        listForQuote(quoteId) { return loadJobs().filter(j => j.quoteId === quoteId); },
+        get(id) { return loadJobs().find(j => j.id === id) || null; }
+    };
+
+    // --- FRONTEND ACTION BUTTONS ---
+    let currentQuoteId = null;
+    const saveQuoteBtn = document.getElementById('saveQuoteBtn');
+    const exportCsvBtn = document.getElementById('exportCsvBtn');
+    const exportPdfBtn = document.getElementById('exportPdfBtn');
+    const shareQuoteBtn = document.getElementById('shareQuoteBtn');
+    const emailQuoteBtn = document.getElementById('emailQuoteBtn');
+
+    function ensureSelectionsFromForm() {
+        // ensure contact info is synced before saving
+        irpSelections.contactName = irpContactName.value || irpSelections.contactName;
+        irpSelections.contactEmail = irpContactEmail.value || irpSelections.contactEmail;
+        irpSelections.contactPhone = irpContactPhone.value || irpSelections.contactPhone;
+        irpSelections.projectZip = irpProjectZip.value || irpSelections.projectZip;
+        irpSelections.userRole = irpUserRole.value || irpSelections.userRole;
+    }
+
+    function getOrCreateCurrentQuote() {
+        ensureSelectionsFromForm();
+        if (currentQuoteId) {
+            const updated = QuoteService.update(currentQuoteId, { selections: { ...irpSelections } });
+            return updated;
+        }
+        const created = QuoteService.createFromSelections({ ...irpSelections }, irpSelections.contactEmail || irpSelections.contactName || 'anonymous');
+        currentQuoteId = created.id;
+        return created;
+    }
+
+    saveQuoteBtn.addEventListener('click', () => {
+        const q = getOrCreateCurrentQuote();
+        irpCalculateAndDisplayFinalEstimate();
+        irpFormResponseMessage.textContent = `Quote ${q.ref} saved.`;
+        irpFormResponseMessage.className = 'success';
+        renderQuotesTable();
+    });
+
+    exportCsvBtn.addEventListener('click', () => {
+        const q = currentQuoteId ? QuoteService.get(currentQuoteId) : QuoteService.createFromSelections({ ...irpSelections }, irpSelections.contactEmail || 'anonymous');
+        if (!currentQuoteId) currentQuoteId = q.id;
+        QuoteService.exportCSV(q, true);
+    });
+
+    exportPdfBtn.addEventListener('click', () => {
+        const q = currentQuoteId ? QuoteService.get(currentQuoteId) : QuoteService.createFromSelections({ ...irpSelections }, irpSelections.contactEmail || 'anonymous');
+        if (!currentQuoteId) currentQuoteId = q.id;
+        QuoteService.exportPDF(q);
+    });
+
+    shareQuoteBtn.addEventListener('click', async () => {
+        if (!FEATURE_FLAGS.publicSharingEnabled) { alert('Sharing disabled by feature flags'); return; }
+        const q = getOrCreateCurrentQuote();
+        const link = QuoteService.shareLink(q);
+        await copyToClipboard(link);
+        alert('Share link copied to clipboard:\n' + link);
+        renderQuotesTable();
+    });
+
+    emailQuoteBtn.addEventListener('click', () => {
+        const q = getOrCreateCurrentQuote();
+        if (!q.selections?.contactEmail) { alert('Contact email required to send quote.'); return; }
+        const job = EmailJobService.queueEmail(q.id, q.selections.contactEmail);
+        if (job) alert(`Email queued to ${job.to}. Job: ${job.id}`);
+        renderQuotesTable();
+    });
+
+    // --- QUOTES DASHBOARD UI ---
+    const quotesTableBody = document.getElementById('quotesTableBody');
+    const quoteSearchInput = document.getElementById('quoteSearchInput');
+    const quoteStatusFilter = document.getElementById('quoteStatusFilter');
+    const createFromCurrentBtn = document.getElementById('createFromCurrentBtn');
+    const refreshQuotesBtn = document.getElementById('refreshQuotesBtn');
+    const quoteDetailContent = document.getElementById('quoteDetailContent');
+
+    function renderQuotesTable() {
+        const filters = { search: quoteSearchInput.value, status: quoteStatusFilter.value };
+        const quotes = QuoteService.list(filters);
+        quotesTableBody.innerHTML = '';
+        quotes.forEach(q => {
+            const tr = document.createElement('tr');
+            tr.dataset.id = q.id;
+            tr.innerHTML = `
+                <td>${q.ref}</td>
+                <td>${(q.selections?.contactName)||''}</td>
+                <td>${(q.selections?.contactEmail)||''}</td>
+                <td>${(q.selections?.style)||''} - ${(q.selections?.tier)||''}</td>
+                <td>$${(q.summary?.total||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+                <td>${q.status}</td>
+                <td>${formatShort(q.updated_at)}</td>
+            `;
+            tr.addEventListener('click', () => showQuoteDetail(q.id));
+            quotesTableBody.appendChild(tr);
+        });
+    }
+
+    function showQuoteDetail(id) {
+        const q = QuoteService.get(id); if (!q) { quoteDetailContent.textContent = 'Quote not found'; return; }
+        QuoteService.markViewed(id);
+        const s = q.selections || {}; const sum = q.summary || {};
+        quoteDetailContent.innerHTML = `
+            <div class="field"><label>Reference</label><div>${q.ref}</div></div>
+            <div class="field"><label>Status</label>
+                <select id="detailStatus">
+                    ${['draft','sent','viewed','accepted','declined','expired'].map(st => `<option value="${st}" ${q.status===st?'selected':''}>${st}</option>`).join('')}
+                </select>
+            </div>
+            <div class="field"><label>Customer Name</label><input id="detailName" type="text" value="${s.contactName||''}"></div>
+            <div class="field"><label>Customer Email</label><input id="detailEmail" type="email" value="${s.contactEmail||''}"></div>
+            <div class="field"><label>Phone</label><input id="detailPhone" type="text" value="${s.contactPhone||''}"></div>
+            <div class="field"><label>Package</label><div>${s.style} - ${s.tier}</div></div>
+            <div class="field"><label>Total</label><div>$${(sum.total||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div></div>
+            <div class="field"><button id="detailSaveBtn" class="irp-btn irp-btn-primary">Save Changes</button>
+            <button id="detailExportCsvBtn" class="irp-btn irp-btn-secondary">Export CSV</button>
+            <button id="detailExportPdfBtn" class="irp-btn irp-btn-secondary">Export PDF</button>
+            <button id="detailShareBtn" class="irp-btn irp-btn-secondary">Copy Share Link</button>
+            <button id="detailEmailBtn" class="irp-btn irp-btn-secondary">Email Quote</button>
+            <button id="detailDeleteBtn" class="irp-btn irp-btn-secondary" style="background:#e74c3c">Delete</button></div>
+            <div class="field"><label>Audit</label><div>Created by ${q.created_by} • ${formatShort(q.created_at)} • Last viewed ${q.last_viewed? formatShort(q.last_viewed):'-'} (${q.times_viewed||0}x)</div></div>
+            <div class="field"><label>Version History</label>
+                <div class="versions">${(q.versions||[]).slice().reverse().map(v => `<div>#${v.number} • ${formatShort(v.timestamp)} • Total $${(v.summary?.total||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})} — ${v.note||''}</div>`).join('')}</div>
+            </div>
+        `;
+        document.getElementById('detailStatus').addEventListener('change', (e) => { QuoteService.setStatus(id, e.target.value); renderQuotesTable(); });
+        document.getElementById('detailSaveBtn').addEventListener('click', () => {
+            const updates = { selections: { contactName: document.getElementById('detailName').value, contactEmail: document.getElementById('detailEmail').value, contactPhone: document.getElementById('detailPhone').value } };
+            QuoteService.update(id, updates);
+            showQuoteDetail(id); renderQuotesTable();
+        });
+        document.getElementById('detailExportCsvBtn').addEventListener('click', () => { QuoteService.exportCSV(QuoteService.get(id), true); });
+        document.getElementById('detailExportPdfBtn').addEventListener('click', () => { QuoteService.exportPDF(QuoteService.get(id)); });
+        document.getElementById('detailShareBtn').addEventListener('click', async () => { const link = QuoteService.shareLink(QuoteService.get(id)); await copyToClipboard(link); alert('Link copied to clipboard:\n'+link); });
+        document.getElementById('detailEmailBtn').addEventListener('click', () => { const q2 = QuoteService.get(id); if (!q2.selections?.contactEmail) { alert('No email on file'); return; } const job=EmailJobService.queueEmail(id, q2.selections.contactEmail); if (job) alert(`Email queued to ${job.to}. Job: ${job.id}`); renderQuotesTable(); });
+        document.getElementById('detailDeleteBtn').addEventListener('click', () => { if (confirm('Delete this quote?')) { QuoteService.delete(id); quoteDetailContent.textContent = 'Deleted.'; renderQuotesTable(); } });
+    }
+
+    quoteSearchInput.addEventListener('input', renderQuotesTable);
+    quoteStatusFilter.addEventListener('change', renderQuotesTable);
+    refreshQuotesBtn.addEventListener('click', renderQuotesTable);
+    createFromCurrentBtn.addEventListener('click', () => { const q = getOrCreateCurrentQuote(); alert('Saved current estimate as ' + q.ref); renderQuotesTable(); });
+
+    // --- PUBLIC PREVIEW FROM SHARE LINK ---
+    function tryHandlePublicPreviewFromUrl() {
+        const params = new URLSearchParams(window.location.search);
+        const qid = params.get('quoteId');
+        const preview = params.get('preview');
+        const token = params.get('token');
+        if (!qid) return;
+        const q = QuoteService.get(qid);
+        if (!q) return;
+        if (preview === '1') {
+            if (FEATURE_FLAGS.publicPreviewRequiresToken && token !== q.shareToken) { alert('Invalid or missing access token for public preview.'); return; }
+            // Switch to frontend and render summary as read-only
+            document.querySelector('.tab-button[data-tab="frontendTabContent"]').click();
+            irpSelections = { ...q.selections };
+            irpSyncSelectionsWithInputs();
+            irpCalculateAndDisplayFinalEstimate();
+            irpShowStep(7);
+            document.getElementById('publicPreviewBanner').style.display = 'block';
+            document.getElementById('saveQuoteBtn').disabled = true;
+            document.getElementById('emailQuoteBtn').disabled = true;
+            QuoteService.markViewed(qid);
+        }
+    }
+
+    // --- INTEGRATION TESTS (in-page harness) ---
+    const runIntegrationTestsBtn = document.getElementById('runIntegrationTestsBtn');
+    const integrationTestResults = document.getElementById('integrationTestResults');
+
+    async function runIntegrationTests() {
+        const logs = [];
+        function log(msg) { logs.push(msg); integrationTestResults.textContent = logs.join("\n"); }
+        log('Running integration tests...');
+        // 1. Create
+        const testSel = { style: 'Modern', tier: 'Select', hardwareFinish: 'matte_black', interiorDoors: 10, exteriorDoors: 2, sqFt: 1800, windows: 8, mainLivingSqFt: 600, includeInstallation: true, contactName: 'Test Runner', contactEmail: 'test+runner@example.com', contactPhone: '555-000-0000', projectZip: '72712', userRole: 'builder' };
+        const created = QuoteService.createFromSelections(testSel, 'test');
+        if (!created?.id) throw new Error('Create failed');
+        log(`✓ Created quote ${created.ref}`);
+        // 2. Update
+        const updated = QuoteService.update(created.id, { selections: { contactName: 'Test Runner Updated' }, note: 'Edit name' });
+        if (updated.selections.contactName !== 'Test Runner Updated') throw new Error('Update failed');
+        log('✓ Updated quote');
+        // 3. Share
+        const link = QuoteService.shareLink(updated);
+        if (!link.includes('quoteId=') || (FEATURE_FLAGS.publicPreviewRequiresToken && !link.includes('token='))) throw new Error('Share link missing params');
+        log('✓ Generated share link');
+        // 4. CSV Export
+        const csv = QuoteService.exportCSV(updated, false);
+        if (!csv || !csv.includes(updated.ref)) throw new Error('CSV export failed');
+        log('✓ CSV export');
+        // 5. Email job
+        const job = EmailJobService.queueEmail(updated.id, updated.selections.contactEmail);
+        if (!job?.id) throw new Error('Email queue failed');
+        await new Promise(res => setTimeout(res, 1500));
+        const job2 = EmailJobService.get(job.id);
+        if (job2.status !== 'sent') throw new Error('Email delivery not marked sent');
+        log('✓ Email delivery simulated');
+        // 6. Delete
+        QuoteService.delete(updated.id);
+        if (QuoteService.get(updated.id)) throw new Error('Delete failed');
+        log('✓ Delete');
+        log('All tests passed.');
+    }
+
+    runIntegrationTestsBtn.addEventListener('click', () => { integrationTestResults.textContent=''; runIntegrationTests().catch(err => { integrationTestResults.textContent += "\nTest failed: " + err.message; }); });
+
     // --- INITIALIZATION FOR BOTH TOOLS ---
     function initializeBothTools() {
         // Backend Tool Init
@@ -896,6 +1374,10 @@ document.addEventListener('DOMContentLoaded', function () {
         irpSyncSelectionsWithInputs(); 
         irpShowStep(0); 
         irpLoadCustomizationOptions(); 
+
+        // Dashboard Init
+        renderQuotesTable();
+        tryHandlePublicPreviewFromUrl();
     }
 
     initializeBothTools();

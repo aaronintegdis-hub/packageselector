@@ -1,0 +1,27 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor
+.vscode/
+.idea/
+
+# Node (in case of local dev)
+node_modules/
+
+# Build outputs
+/dist/
+/build/
+/out/
+
+# Coverage
+coverage/
+
+# Cache
+.cache/
