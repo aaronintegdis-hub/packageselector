@@ -1,0 +1,44 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model PackageStyle {
+  id     Int     @id @default(autoincrement())
+  name   String  @unique
+  tiers  PackageTier[]
+}
+
+model PackageTier {
+  id        Int     @id @default(autoincrement())
+  name      String
+  style     PackageStyle @relation(fields: [styleId], references: [id])
+  styleId   Int
+  components Component[]
+  installation InstallationRate?
+}
+
+model Component {
+  id        Int     @id @default(autoincrement())
+  key       String  @unique
+  name      String
+  unit      String
+  price     Float
+  type      String?
+  category  String?
+  tier      PackageTier @relation(fields: [tierId], references: [id])
+  tierId    Int
+}
+
+model InstallationRate {
+  id        Int     @id @default(autoincrement())
+  intDoor   Float   @default(0)
+  extDoor   Float   @default(0)
+  trimLF    Float   @default(0)
+  tier      PackageTier @relation(fields: [tierId], references: [id])
+  tierId    Int   @unique
+}
