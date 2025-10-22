@@ -1,0 +1,110 @@
+[
+  {
+    "id": "TRAD-ESS-STARTER",
+    "label": "1900 sf Classic - Traditional Essentials",
+    "style": "Traditional",
+    "tier": "Essentials",
+    "inputs": {
+      "interiorDoors": 18,
+      "exteriorDoors": 2,
+      "sqFt": 1920,
+      "windows": 14,
+      "mainLivingSqFt": 680,
+      "includeInstallation": false
+    },
+    "contact": {
+      "name": "Casey Builder",
+      "email": "casey.builder@example.com",
+      "phone": "479-555-0110",
+      "zip": "72712",
+      "role": "builder"
+    },
+    "blueprintSample": "fixtures/blueprint-samples/plan-classic.pdf",
+    "blueprintInsights": {
+      "detectedLevels": 1,
+      "interiorDoors": 18,
+      "exteriorDoors": 2,
+      "windows": 14,
+      "crownEligibleSqFt": 600,
+      "estimatedTrimLF": 245,
+      "highlights": [
+        "Primary suite wing isolated from main living.",
+        "Standard 8'0\" ceilings – casing at 2.25\" recommended.",
+        "Single-lite pantry door flagged for frosted glass upgrade."
+      ]
+    },
+    "notes": "Quick-turn parade home. Baseline for cost comparisons in Bentonville."
+  },
+  {
+    "id": "MOD-SEL-TURNKEY",
+    "label": "Contemporary 2400 - Modern Select Turnkey",
+    "style": "Modern",
+    "tier": "Select",
+    "inputs": {
+      "interiorDoors": 22,
+      "exteriorDoors": 3,
+      "sqFt": 2425,
+      "windows": 20,
+      "mainLivingSqFt": 960,
+      "includeInstallation": true
+    },
+    "contact": {
+      "name": "Jordan Developer",
+      "email": "jordan.dev@example.com",
+      "phone": "479-555-0165",
+      "zip": "72745",
+      "role": "contractor"
+    },
+    "blueprintSample": "fixtures/blueprint-samples/plan-modern.pdf",
+    "blueprintInsights": {
+      "detectedLevels": 2,
+      "interiorDoors": 22,
+      "exteriorDoors": 3,
+      "windows": 20,
+      "crownEligibleSqFt": 0,
+      "estimatedTrimLF": 312,
+      "highlights": [
+        "Pocketed office doors require low-profile latch prep.",
+        "Full-lite stair wall doors extend to 8'0\" height.",
+        "Loft wing casing recommends shadow gap treatment."
+      ]
+    },
+    "notes": "Demo flow shows turnkey pricing with installation toggled on."
+  },
+  {
+    "id": "SHAKER-PREM-ESTATE",
+    "label": "Estate 4200 - Shaker Premium",
+    "style": "Shaker",
+    "tier": "Premium",
+    "inputs": {
+      "interiorDoors": 34,
+      "exteriorDoors": 4,
+      "sqFt": 4180,
+      "windows": 32,
+      "mainLivingSqFt": 1540,
+      "includeInstallation": true
+    },
+    "contact": {
+      "name": "Morgan Custom Homes",
+      "email": "morgan.custom@example.com",
+      "phone": "479-555-0199",
+      "zip": "72762",
+      "role": "builder"
+    },
+    "blueprintSample": "fixtures/blueprint-samples/plan-estate.pdf",
+    "blueprintInsights": {
+      "detectedLevels": 2,
+      "interiorDoors": 34,
+      "exteriorDoors": 4,
+      "windows": 32,
+      "crownEligibleSqFt": 1410,
+      "estimatedTrimLF": 588,
+      "highlights": [
+        "Great room step ceiling flagged for oversized crown.",
+        "Mudroom barn door requires reinforcement blocking.",
+        "Exterior swing pair to veranda includes SDL upgrades."
+      ]
+    },
+    "notes": "Used to stress test premium pricing and showcase competitor deltas."
+  }
+]

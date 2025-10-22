@@ -1,0 +1,96 @@
+{
+  "Traditional": {
+    "Essentials": [
+      {
+        "competitor": "Builder Supply Co.",
+        "materialTotal": 14875,
+        "installTotal": 6825,
+        "validThrough": "2024-09-30",
+        "notes": "Includes economy hollow core interiors with standard hinges."
+      },
+      {
+        "competitor": "Ozark Millworks",
+        "materialTotal": 15420,
+        "installTotal": 7240,
+        "validThrough": "2024-10-15",
+        "notes": "Rounded up for 5% waste factor and cartonized casing kits."
+      }
+    ],
+    "Select": [
+      {
+        "competitor": "ProDoor Direct",
+        "materialTotal": 21240,
+        "installTotal": 9885,
+        "validThrough": "2024-09-12",
+        "notes": "Quote assumed flat black hardware upgrades."
+      }
+    ],
+    "Premium": [
+      {
+        "competitor": "Millwork Masters",
+        "materialTotal": 29860,
+        "installTotal": 13475,
+        "validThrough": "2024-08-28",
+        "notes": "Priced with 8'0\" interior doors but no applied headers."
+      }
+    ]
+  },
+  "Modern": {
+    "Essentials": [
+      {
+        "competitor": "Metro Trim",
+        "materialTotal": 16110,
+        "installTotal": 7150,
+        "validThrough": "2024-09-05",
+        "notes": "Labor assumes third-party crew from Springfield."
+      }
+    ],
+    "Select": [
+      {
+        "competitor": "NextGen Finish",
+        "materialTotal": 23690,
+        "installTotal": 11740,
+        "validThrough": "2024-10-01",
+        "notes": "Full-lite glass upgrade plus satin brass levers."
+      }
+    ],
+    "Premium": [
+      {
+        "competitor": "Contempo Supply",
+        "materialTotal": 31520,
+        "installTotal": 14880,
+        "validThrough": "2024-07-19",
+        "notes": "Pivot entry drilled for oversized pull set."
+      }
+    ]
+  },
+  "Shaker": {
+    "Essentials": [
+      {
+        "competitor": "Farmhouse Doors",
+        "materialTotal": 17240,
+        "installTotal": 8225,
+        "validThrough": "2024-09-21",
+        "notes": "Included MDF sill stock and separate window stool procurement."
+      }
+    ],
+    "Select": [
+      {
+        "competitor": "Craftsman Mill",
+        "materialTotal": 24810,
+        "installTotal": 12040,
+        "validThrough": "2024-09-29",
+        "notes": "Applied 12% contingency for jobsite travel."
+      }
+    ],
+    "Premium": [
+      {
+        "competitor": "Heritage Joinery",
+        "materialTotal": 32640,
+        "installTotal": 15220,
+        "validThrough": "2024-08-02",
+        "notes": "Allowance for radius crown transitions in living spaces."
+      }
+    ]
+  }
+}
