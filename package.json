@@ -1,0 +1,14 @@
+{
+  "name": "integrity-package-management",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Integrity package estimator SPA with deployment tooling",
+  "scripts": {
+    "deploy:staging": "node scripts/deploy-staging.mjs"
+  },
+  "engines": {
+    "node": ">=18",
+    "pnpm": ">=8"
+  }
+}
