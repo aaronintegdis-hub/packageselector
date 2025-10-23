@@ -1,0 +1,12 @@
+node_modules
+.tmp
+.temp
+logs
+*.log
+.env
+.env.*
+dist
+build
+coverage
+playwright-report
+.DS_Store
