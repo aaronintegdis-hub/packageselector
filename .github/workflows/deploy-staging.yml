@@ -1,0 +1,52 @@
+name: Deploy staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch to deploy (defaults to ref that triggered the workflow)"
+        required: false
+        type: string
+  push:
+    branches:
+      - main
+      - staging
+
+env:
+  PNPM_VERSION: 8
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: pnpm
+
+      - name: Trigger staging deploy
+        run: pnpm deploy:staging
+        env:
+          STAGING_GIT_BRANCH: ${{ github.event.inputs.branch || github.ref_name }}
+          STAGING_COMMIT_SHA: ${{ github.sha }}
+          STAGING_REPOSITORY: ${{ github.repository }}
+          STAGING_ACTOR: ${{ github.actor }}
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+          VERCEL_DEPLOY_HOOK_METHOD: ${{ secrets.VERCEL_DEPLOY_HOOK_METHOD }}
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          RENDER_DEPLOY_HOOK_METHOD: ${{ secrets.RENDER_DEPLOY_HOOK_METHOD }}
+          RENDER_MIGRATIONS_DEPLOY_HOOK_URL: ${{ secrets.RENDER_MIGRATIONS_DEPLOY_HOOK_URL }}
+          RENDER_MIGRATIONS_DEPLOY_HOOK_METHOD: ${{ secrets.RENDER_MIGRATIONS_DEPLOY_HOOK_METHOD }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
