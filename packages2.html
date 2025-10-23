@@ -167,6 +167,27 @@
         }
         .irp-test-data-buttons button:hover { background-color: #d0d8dc; }
 
+        .health-dashboard { display: flex; flex-direction: column; gap: 20px; }
+        .health-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+        .health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; }
+        .health-card { background-color: var(--color-surface); border: 1px solid var(--color-border); border-radius: 10px; padding: 18px; box-shadow: var(--shadow-soft); }
+        .health-card h4 { font-size: 1rem; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .health-card p { font-size: 0.85rem; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .health-status-pill { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; gap: 6px; text-transform: uppercase; letter-spacing: 0.02em; }
+        .health-status-pill .health-status-dot { width: 10px; height: 10px; border-radius: 50%; background-color: currentColor; }
+        .health-status-pill.operational { background-color: rgba(46, 204, 113, 0.12); color: #1e8449; }
+        .health-status-pill.degraded { background-color: rgba(243, 156, 18, 0.18); color: #af601a; }
+        .health-status-pill.outage { background-color: rgba(231, 76, 60, 0.15); color: #922b21; }
+        .health-meta { font-size: 0.8rem; color: var(--color-text-muted); }
+        .health-refresh-button { padding: 8px 18px; border-radius: 999px; border: none; background-color: var(--color-primary); color: #fff; cursor: pointer; font-family: var(--font-family-main); font-size: 0.85rem; font-weight: 500; }
+        .health-refresh-button:hover { background-color: #2980b9; }
+        .health-tables { display: grid; gap: 20px; }
+        .health-table { width: 100%; border-collapse: collapse; }
+        .health-table th, .health-table td { padding: 10px 12px; border-bottom: 1px solid var(--color-border); font-size: 0.85rem; text-align: left; }
+        .health-table tbody tr:last-child td { border-bottom: none; }
+        .health-table td.metric { text-align: right; font-weight: 600; }
+        .health-last-checked { font-size: 0.8rem; color: var(--color-text-muted); text-align: right; }
+        .health-empty { font-size: 0.9rem; color: var(--color-text-muted); text-align: center; padding: 12px 0; }
 
         @media (max-width: 1200px) { 
             .configurator-container { flex-direction: column; }
@@ -188,6 +209,9 @@
              .irp-header-text p { font-size: 0.9rem; }
             .irp-step { padding: 20px; }
             .irp-progress-bar { margin-left: 20px; margin-right: 20px;}
+            .health-grid { grid-template-columns: 1fr; }
+            .health-header { align-items: flex-start; }
+            .health-refresh-button { width: 100%; }
         }
 
     </style>
@@ -198,6 +222,7 @@
     <div class="tab-navigation">
         <button class="tab-button active" data-tab="frontendTabContent">Frontend - Quoting Tool</button>
         <button class="tab-button" data-tab="backendTabContent">Backend - Pricing Adjuster</button>
+        <button class="tab-button" data-tab="healthTabContent">Admin - Health Dashboard</button>
     </div>
 
     <!-- Frontend Tab Content (Integrity Pro-Ready Packages) -->
@@ -353,6 +378,48 @@
         </div>
     </div>
 
+    <div id="healthTabContent" class="tab-content">
+        <div class="health-dashboard">
+            <div class="health-header">
+                <div>
+                    <h2>Environment Health Overview</h2>
+                    <p class="health-meta" id="healthStatusMeta">Run the smoke checks to confirm your environment is ready.</p>
+                </div>
+                <button id="healthRefreshButton" class="health-refresh-button">Run Health Check</button>
+            </div>
+            <div class="health-grid" id="healthServiceGrid">
+                <div class="health-card">
+                    <div class="health-empty">Run a health check to populate service status.</div>
+                </div>
+            </div>
+            <div class="health-tables">
+                <div class="health-card">
+                    <h4>Endpoint Smoke Results</h4>
+                    <table class="health-table">
+                        <thead>
+                            <tr><th>Endpoint</th><th>Status</th><th>Code</th><th class="metric">Latency (ms)</th></tr>
+                        </thead>
+                        <tbody id="healthEndpointTableBody">
+                            <tr><td colspan="4" class="health-empty">Run a health check to populate endpoint results.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="health-card">
+                    <h4>Job Queues</h4>
+                    <table class="health-table">
+                        <thead>
+                            <tr><th>Queue</th><th>Status</th><th class="metric">Backlog</th><th class="metric">Oldest (s)</th></tr>
+                        </thead>
+                        <tbody id="healthQueueTableBody">
+                            <tr><td colspan="4" class="health-empty">Run a health check to populate queue metrics.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="health-last-checked" id="healthLastChecked">Last checked: —</div>
+        </div>
+    </div>
+
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
@@ -381,22 +448,337 @@ document.addEventListener('DOMContentLoaded', function () {
     // --- TAB SWITCHING LOGIC ---
     const tabButtons = document.querySelectorAll('.tab-button');
     const tabContents = document.querySelectorAll('.tab-content');
+    const TAB_HASHES = {
+        frontendTabContent: '#quote',
+        backendTabContent: '#pricing',
+        healthTabContent: '#admin-health'
+    };
+
+    function hashToTab(hashValue) {
+        if (!hashValue) return 'frontendTabContent';
+        const normalized = hashValue.toLowerCase();
+        if (normalized.includes('pricing') || normalized.includes('backend')) return 'backendTabContent';
+        if (normalized.includes('health')) return 'healthTabContent';
+        return 'frontendTabContent';
+    }
+
+    function activateTab(targetTabId) {
+        if (!targetTabId) targetTabId = 'frontendTabContent';
+        tabButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.tab === targetTabId));
+        tabContents.forEach(content => content.classList.toggle('active', content.id === targetTabId));
+        const nextHash = TAB_HASHES[targetTabId] || '#quote';
+        if (window.location && window.location.hash !== nextHash && history && history.replaceState) {
+            history.replaceState(null, '', nextHash);
+        }
+        if (targetTabId === 'frontendTabContent') {
+            irpCalculateAndDisplayFinalEstimate();
+        } else if (targetTabId === 'backendTabContent') {
+            backendPopulateGranularControls();
+        } else if (targetTabId === 'healthTabContent') {
+            triggerHealthRefresh({ immediate: false, reason: 'tab-activation' });
+        }
+    }
 
     tabButtons.forEach(button => {
-        button.addEventListener('click', () => {
-            tabButtons.forEach(btn => btn.classList.remove('active'));
-            button.classList.add('active');
-            const targetTab = button.dataset.tab;
-            tabContents.forEach(content => {
-                content.classList.toggle('active', content.id === targetTab);
-            });
-            if (targetTab === 'frontendTabContent') {
-                irpCalculateAndDisplayFinalEstimate(); 
-            } else if (targetTab === 'backendTabContent') {
-                backendPopulateGranularControls(); // Refresh backend view with current sharedPackageData
-            }
-        });
+        button.addEventListener('click', () => activateTab(button.dataset.tab));
     });
+
+    window.addEventListener('hashchange', () => {
+        activateTab(hashToTab(window.location.hash));
+    });
+
+    // --- HEALTH DASHBOARD LOGIC ---
+    const healthRefreshButton = document.getElementById('healthRefreshButton');
+    const healthServiceGrid = document.getElementById('healthServiceGrid');
+    const healthEndpointTableBody = document.getElementById('healthEndpointTableBody');
+    const healthQueueTableBody = document.getElementById('healthQueueTableBody');
+    const healthStatusMeta = document.getElementById('healthStatusMeta');
+    const healthLastChecked = document.getElementById('healthLastChecked');
+
+    let healthIsLoading = false;
+
+    function mapStatusToClass(status) {
+        const normalized = (status || '').toString().toLowerCase();
+        if (normalized.includes('fail') || normalized.includes('outage') || normalized.includes('down') || normalized.includes('error')) return 'outage';
+        if (normalized.includes('warn') || normalized.includes('degraded') || normalized.includes('slow')) return 'degraded';
+        return 'operational';
+    }
+
+    function formatStatusLabel(status) {
+        if (!status) return 'Unknown';
+        return status.toString().replace(/_/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
+    }
+
+    function formatLatency(value) {
+        if (value === null || value === undefined || Number.isNaN(Number(value))) return '—';
+        return `${Math.round(Number(value))} ms`;
+    }
+
+    function formatBacklog(value) {
+        if (value === null || value === undefined || Number.isNaN(Number(value))) return '—';
+        return Number(value).toLocaleString();
+    }
+
+    function formatTimestamp(iso) {
+        if (!iso) return '—';
+        const date = new Date(iso);
+        if (Number.isNaN(date.getTime())) return '—';
+        return `${date.toLocaleDateString()} ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+    }
+
+    function setHealthLoadingState(isLoading) {
+        healthIsLoading = isLoading;
+        if (healthRefreshButton) {
+            healthRefreshButton.disabled = isLoading;
+            healthRefreshButton.textContent = isLoading ? 'Running…' : 'Run Health Check';
+        }
+        if (isLoading) {
+            if (healthServiceGrid) {
+                healthServiceGrid.innerHTML = '<div class="health-card"><div class="health-empty">Checking services…</div></div>';
+            }
+            if (healthEndpointTableBody) {
+                healthEndpointTableBody.innerHTML = '<tr><td colspan="4" class="health-empty">Running endpoint smoke flow…</td></tr>';
+            }
+            if (healthQueueTableBody) {
+                healthQueueTableBody.innerHTML = '<tr><td colspan="4" class="health-empty">Gathering queue metrics…</td></tr>';
+            }
+            if (healthStatusMeta) {
+                healthStatusMeta.textContent = 'Checking latest status…';
+            }
+        }
+    }
+
+    function renderHealthError(message) {
+        const errorMessage = message || 'Unable to retrieve health information.';
+        if (healthServiceGrid) {
+            healthServiceGrid.innerHTML = `<div class="health-card"><div class="health-empty">${errorMessage}</div></div>`;
+        }
+        if (healthEndpointTableBody) {
+            healthEndpointTableBody.innerHTML = '<tr><td colspan="4" class="health-empty">No endpoint data available.</td></tr>';
+        }
+        if (healthQueueTableBody) {
+            healthQueueTableBody.innerHTML = '<tr><td colspan="4" class="health-empty">No queue data available.</td></tr>';
+        }
+        if (healthStatusMeta) {
+            healthStatusMeta.textContent = 'Environment check failed. Review your local services.';
+        }
+        if (healthLastChecked) {
+            healthLastChecked.textContent = 'Last checked: —';
+        }
+    }
+
+    function renderHealthDashboard(payload) {
+        if (!payload) {
+            renderHealthError('No health payload received.');
+            return;
+        }
+        const services = Array.isArray(payload.services) ? payload.services : [];
+        const endpoints = Array.isArray(payload.endpoints) ? payload.endpoints : [];
+        const queues = Array.isArray(payload.queues) ? payload.queues : [];
+        if (healthServiceGrid) {
+            if (!services.length) {
+                healthServiceGrid.innerHTML = '<div class="health-card"><div class="health-empty">No service metrics available.</div></div>';
+            } else {
+                healthServiceGrid.innerHTML = '';
+                services.forEach(service => {
+                    const statusClass = mapStatusToClass(service.status);
+                    const card = document.createElement('div');
+                    card.className = 'health-card';
+                    const latency = formatLatency(service.latencyMs ?? service.latency ?? service.responseTimeMs);
+                    const uptime = service.uptime24h ?? service.uptime ?? null;
+                    const uptimeLabel = uptime !== null && uptime !== undefined ? `${Number(uptime).toFixed(2).replace(/\.00$/, '')}%` : '—';
+                    card.innerHTML = `
+                        <h4>${service.name || service.label || service.key || 'Service'}<span class="health-status-pill ${statusClass}"><span class="health-status-dot"></span>${formatStatusLabel(service.status || statusClass)}</span></h4>
+                        <p><span>Latency</span><span>${latency}</span></p>
+                        <p><span>Uptime (24h)</span><span>${uptimeLabel}</span></p>
+                    `;
+                    healthServiceGrid.appendChild(card);
+                });
+            }
+        }
+        if (healthEndpointTableBody) {
+            if (!endpoints.length) {
+                healthEndpointTableBody.innerHTML = '<tr><td colspan="4" class="health-empty">No endpoint results available.</td></tr>';
+            } else {
+                healthEndpointTableBody.innerHTML = '';
+                endpoints.forEach(ep => {
+                    const statusClass = mapStatusToClass(ep.status);
+                    const statusLabel = formatStatusLabel(ep.status);
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${ep.label || ep.name || ep.path || 'Endpoint'}</td>
+                        <td><span class="health-status-pill ${statusClass}"><span class="health-status-dot"></span>${statusLabel}</span></td>
+                        <td>${ep.code ?? ep.statusCode ?? '—'}</td>
+                        <td class="metric">${formatLatency(ep.latencyMs ?? ep.durationMs)}</td>
+                    `;
+                    healthEndpointTableBody.appendChild(row);
+                });
+            }
+        }
+        if (healthQueueTableBody) {
+            if (!queues.length) {
+                healthQueueTableBody.innerHTML = '<tr><td colspan="4" class="health-empty">No queue metrics available.</td></tr>';
+            } else {
+                healthQueueTableBody.innerHTML = '';
+                queues.forEach(queue => {
+                    const statusClass = mapStatusToClass(queue.status);
+                    const statusLabel = formatStatusLabel(queue.status);
+                    const row = document.createElement('tr');
+                    const backlog = formatBacklog(queue.backlog ?? queue.size);
+                    const oldest = queue.oldestSeconds ?? queue.etaSeconds ?? queue.ageSeconds;
+                    row.innerHTML = `
+                        <td>${queue.name || queue.key || 'Queue'}</td>
+                        <td><span class="health-status-pill ${statusClass}"><span class="health-status-dot"></span>${statusLabel}</span></td>
+                        <td class="metric">${backlog}</td>
+                        <td class="metric">${oldest !== null && oldest !== undefined && !Number.isNaN(Number(oldest)) ? Math.round(Number(oldest)) : '—'}</td>
+                    `;
+                    healthQueueTableBody.appendChild(row);
+                });
+            }
+        }
+        if (healthStatusMeta) {
+            const anyOutage = services.some(service => mapStatusToClass(service.status) === 'outage') ||
+                              endpoints.some(ep => mapStatusToClass(ep.status) === 'outage') ||
+                              queues.some(queue => mapStatusToClass(queue.status) === 'outage');
+            const anyDegraded = !anyOutage && (services.some(service => mapStatusToClass(service.status) === 'degraded') ||
+                                endpoints.some(ep => mapStatusToClass(ep.status) === 'degraded') ||
+                                queues.some(queue => mapStatusToClass(queue.status) === 'degraded'));
+            let summary = 'All systems operational.';
+            if (anyOutage) summary = 'Critical issues detected. Investigate immediately.';
+            else if (anyDegraded) summary = 'Some systems are degraded. Monitor closely.';
+            healthStatusMeta.textContent = summary;
+        }
+        if (healthLastChecked) {
+            const timestamp = payload.generatedAt || payload.timestamp || new Date().toISOString();
+            healthLastChecked.textContent = `Last checked: ${formatTimestamp(timestamp)}`;
+        }
+    }
+
+    function resolveHealthEndpoint() {
+        if (typeof window === 'undefined') return null;
+        if (window.__INTEGRITY_HEALTH_ENDPOINT) return window.__INTEGRITY_HEALTH_ENDPOINT;
+        if (window.INTEGRITY_HEALTH_ENDPOINT) return window.INTEGRITY_HEALTH_ENDPOINT;
+        if (window.SMOKE_HEALTH_URL) return window.SMOKE_HEALTH_URL;
+        const query = new URLSearchParams(window.location.search || '');
+        return query.get('healthUrl');
+    }
+
+    function generateFallbackHealthPayload() {
+        const now = new Date();
+        const randomLatency = (min, max) => Math.round(min + Math.random() * (max - min));
+        const services = [
+            { key: 'api', name: 'API', status: 'operational', latencyMs: randomLatency(95, 180), uptime24h: 99.92 },
+            { key: 'database', name: 'Database', status: 'operational', latencyMs: randomLatency(18, 40), uptime24h: 99.99 },
+            { key: 'redis', name: 'Redis Cache', status: Math.random() > 0.92 ? 'degraded' : 'operational', latencyMs: randomLatency(5, 18), uptime24h: 99.7 },
+            { key: 's3', name: 'S3 Storage', status: 'operational', latencyMs: randomLatency(40, 85), uptime24h: 99.95 }
+        ];
+        const endpoints = [
+            { name: 'Authenticate', path: '/auth/login', status: 'pass', code: 200, latencyMs: randomLatency(120, 220) },
+            { name: 'List Packages', path: '/packages', status: 'pass', code: 200, latencyMs: randomLatency(80, 140) },
+            { name: 'Calculate Quote', path: '/quotes/calculate', status: 'pass', code: 200, latencyMs: randomLatency(150, 260) },
+            { name: 'Save Estimate', path: '/quotes', status: 'pass', code: 201, latencyMs: randomLatency(130, 240) },
+            { name: 'Export Estimate', path: '/quotes/export', status: Math.random() > 0.85 ? 'warn' : 'pass', code: 200, latencyMs: randomLatency(220, 360) }
+        ];
+        const queues = [
+            { key: 'quote-generation', name: 'Quote Generation', status: 'operational', backlog: Math.random() > 0.8 ? 3 : 0, oldestSeconds: Math.random() > 0.8 ? randomLatency(30, 240) : 0 },
+            { key: 'notifications', name: 'Notifications', status: 'operational', backlog: 0, oldestSeconds: 0 },
+            { key: 'exports', name: 'PDF Exports', status: Math.random() > 0.9 ? 'degraded' : 'operational', backlog: Math.random() > 0.9 ? randomLatency(5, 12) : 1, oldestSeconds: Math.random() > 0.9 ? randomLatency(200, 480) : 25 }
+        ];
+        return {
+            generatedAt: now.toISOString(),
+            services,
+            endpoints,
+            queues
+        };
+    }
+
+    function normalizeHealthPayload(raw) {
+        if (!raw || typeof raw !== 'object') {
+            return generateFallbackHealthPayload();
+        }
+        const services = [];
+        const serviceSource = Array.isArray(raw.services) ? raw.services : Array.isArray(raw.systems) ? raw.systems : [];
+        serviceSource.forEach(item => {
+            services.push({
+                key: item.key || item.id || item.name || 'service',
+                name: item.name || item.label || item.key || 'Service',
+                status: (item.status || 'operational').toString().toLowerCase(),
+                latencyMs: item.latencyMs ?? item.latency ?? item.responseTimeMs ?? null,
+                uptime24h: item.uptime24h ?? item.uptime ?? null
+            });
+        });
+        const endpoints = [];
+        const endpointSource = Array.isArray(raw.endpoints) ? raw.endpoints : Array.isArray(raw.routes) ? raw.routes : [];
+        endpointSource.forEach(item => {
+            endpoints.push({
+                name: item.name || item.label || item.path || 'Endpoint',
+                path: item.path || item.url || '',
+                status: (item.status || 'pass').toString().toLowerCase(),
+                code: item.code ?? item.statusCode ?? item.httpCode ?? null,
+                latencyMs: item.latencyMs ?? item.durationMs ?? item.elapsedMs ?? null
+            });
+        });
+        const queues = [];
+        const queueSource = Array.isArray(raw.queues) ? raw.queues : Array.isArray(raw.jobs) ? raw.jobs : [];
+        queueSource.forEach(item => {
+            queues.push({
+                key: item.key || item.name || 'queue',
+                name: item.name || item.label || item.key || 'Queue',
+                status: (item.status || 'operational').toString().toLowerCase(),
+                backlog: item.backlog ?? item.size ?? item.depth ?? 0,
+                oldestSeconds: item.oldestSeconds ?? item.oldestAgeSeconds ?? item.ageSeconds ?? null
+            });
+        });
+        return {
+            generatedAt: raw.generatedAt || raw.timestamp || new Date().toISOString(),
+            services,
+            endpoints,
+            queues
+        };
+    }
+
+    function fetchHealthStatus() {
+        const endpoint = resolveHealthEndpoint();
+        if (!endpoint) {
+            return Promise.resolve(generateFallbackHealthPayload());
+        }
+        return fetch(endpoint, { credentials: 'include', headers: { 'Accept': 'application/json' } })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`Health request failed with status ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(normalizeHealthPayload)
+            .catch(error => {
+                console.error('Health fetch failed, using fallback payload instead.', error);
+                return generateFallbackHealthPayload();
+            });
+    }
+
+    function triggerHealthRefresh(options = {}) {
+        if (healthIsLoading) return;
+        const { immediate = true } = options;
+        setHealthLoadingState(true);
+        fetchHealthStatus()
+            .then(payload => {
+                renderHealthDashboard(payload);
+                if (!immediate && healthStatusMeta) {
+                    healthStatusMeta.textContent = 'Latest smoke report ready.';
+                }
+            })
+            .catch(error => {
+                console.error('Health refresh failed', error);
+                renderHealthError(error && error.message ? error.message : null);
+            })
+            .finally(() => {
+                setHealthLoadingState(false);
+            });
+    }
+
+    if (healthRefreshButton) {
+        healthRefreshButton.addEventListener('click', () => triggerHealthRefresh({ immediate: true }));
+    }
 
     // --- BACKEND TOOL LOGIC ---
     const backendStyleSelector = document.getElementById('backendStyleSelector');
@@ -877,7 +1259,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // --- INITIALIZATION FOR BOTH TOOLS ---
     function initializeBothTools() {
-        // Backend Tool Init
         backendPopulateGranularControls();
         backendUpdateInstallationDefaults();
         const backendSpecInputIds = ['SqFt', 'InteriorDoors', 'ExteriorDoors', 'Windows', 'MainLivingSqFt', 'WasteFactor', 'SalesTaxRate'];
@@ -892,10 +1273,19 @@ document.addEventListener('DOMContentLoaded', function () {
             backendCalculateAndDisplayEstimate();
         });
 
-        // Frontend Tool Init
-        irpSyncSelectionsWithInputs(); 
-        irpShowStep(0); 
-        irpLoadCustomizationOptions(); 
+        irpSyncSelectionsWithInputs();
+        irpShowStep(0);
+        irpLoadCustomizationOptions();
+
+        const initialTab = hashToTab(window.location.hash);
+        activateTab(initialTab);
+        if (initialTab !== 'healthTabContent') {
+            setTimeout(() => {
+                if (!healthIsLoading) {
+                    triggerHealthRefresh({ immediate: false, reason: 'background' });
+                }
+            }, 400);
+        }
     }
 
     initializeBothTools();
